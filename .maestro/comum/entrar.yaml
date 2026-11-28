@@ -1,0 +1,17 @@
+# Sub-fluxo: abre o app limpo e entra com a tutora Ana do seed.
+appId: ${APP_ID}
+---
+- launchApp:
+    clearState: true
+- tapOn: "Entrar"
+- tapOn: "E-mail"
+- inputText: ${EMAIL}
+- tapOn: "Senha"
+- inputText: ${SENHA}
+- hideKeyboard
+- tapOn:
+    text: "Entrar"
+    index: 1
+- extendedWaitUntil:
+    visible: "Início"
+    timeout: 15000

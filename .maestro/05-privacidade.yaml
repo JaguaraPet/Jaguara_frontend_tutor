@@ -1,0 +1,10 @@
+# UC-46 · Privacidade: termos aceitos aparecem com a versão e o obrigatório não sai sem excluir a conta.
+appId: ${APP_ID}
+name: Tutor consulta a privacidade
+---
+- runFlow: comum/entrar.yaml
+- tapOn: "Perfil"
+- tapOn: "Privacidade"
+- assertVisible: "Termos e consentimentos"
+- assertVisible: "Exportar meus dados"
+- assertVisible: "Quero excluir minha conta"

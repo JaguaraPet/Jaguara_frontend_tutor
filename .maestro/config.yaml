@@ -1,0 +1,10 @@
+# Fluxos de ponta a ponta do app do tutor (TST-01, seção 3; JAG-204).
+# Rodam na ordem abaixo contra a API local com o seed (backend: npm run prisma:seed).
+flows:
+  - 01-entrar.yaml
+  - 02-vacina-do-pet.yaml
+  - 03-solicitar-agendamento.yaml
+  - 04-pagar-com-pix.yaml
+  - 05-privacidade.yaml
+executionOrder:
+  continueOnFailure: false

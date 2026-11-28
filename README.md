@@ -145,6 +145,18 @@ Quando sai versão nova de um termo obrigatório (RN42), as abas mandam o tutor 
 
 A aba Serviços busca empresas com serviços ativos pelo nome ou por um serviço (`GET /empresas`) e filtra por categoria. Tocar numa empresa abre `/empresa/[empresaId]`, com o perfil público e o catálogo: nome, descrição, preço e duração de cada serviço ativo. Os rótulos e formatos ficam em `src/catalogo/catalogo.ts`.
 
+## Testes de ponta a ponta (Maestro)
+
+Os fluxos críticos do tutor ficam em `.maestro/` e rodam com o [Maestro](https://maestro.mobile.dev) num emulador ou aparelho (TST-01, seção 3): login com senha errada e certa (DS-01), vacina do pet (UC-12), solicitação de agendamento (DS-02), pagamento com PIX depois do aceite da empresa (DS-03 e DS-05) e privacidade (UC-46). O Maestro é uma ferramenta de linha de comando instalada à parte; não entra nas dependências do app.
+
+Antes de rodar: API local com o banco limpo e o seed (`npm run prisma:seed` no backend) e o app instalado pelo build de desenvolvimento (`npx expo run:android`) apontando para a API (`EXPO_PUBLIC_API_URL`, com o IP do computador no aparelho). Os fluxos usam as contas fictícias do seed:
+
+```bash
+npm run test:e2e -- -e APP_ID=br.com.jaguarapet.app -e API=http://10.0.2.2:3000/v1 -e EMAIL=ana.tutora@exemplo.com -e EMAIL_EMPRESA=banho.cheiroso@exemplo.com -e SENHA=Jaguara@2026
+```
+
+O fluxo 04 faz o papel da empresa pela API (`scripts/aceitar-solicitacao.js`), então roda depois do 03. No Expo Go, use `APP_ID=host.exp.exponent`. O Maestro grava as capturas de tela de cada falha em `~/.maestro/tests`.
+
 ## Design e componentes base
 
 Os tokens do UX-02 (cores, tipografia Inter, espaçamento de 4 px, raio de 8 px e área de toque de 44 px) ficam em `src/tema/tokens.ts`, arquivo idêntico ao da web Enterprise. Os componentes base ficam em `src/componentes`:

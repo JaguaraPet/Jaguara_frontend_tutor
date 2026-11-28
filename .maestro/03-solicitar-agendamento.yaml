@@ -1,0 +1,26 @@
+# DS-02 · Solicitar agendamento (UC-33, UC-40): busca a empresa, escolhe serviço, pet, dia e horário.
+appId: ${APP_ID}
+name: Tutor solicita agendamento
+---
+- runFlow: comum/entrar.yaml
+- tapOn: "Serviços"
+- tapOn: "Buscar empresa ou serviço"
+- inputText: "Cheiroso"
+- hideKeyboard
+- tapOn: "Buscar"
+- tapOn: "Pet Shop Cheiroso.*Ver serviços"
+- tapOn: "Solicitar Banho"
+- tapOn: "Thor"
+# O segundo dia da lista (amanhã), para não depender da hora em que o teste roda.
+- tapOn:
+    text: '.+ \d{2}/\d{2}'
+    index: 1
+- tapOn:
+    text: '\d{2}:\d{2}'
+    index: 0
+- scrollUntilVisible:
+    element: "Enviar solicitação"
+- tapOn: "Enviar solicitação"
+- assertVisible: "Pedido enviado à empresa"
+- tapOn: "Ver minhas solicitações"
+- assertVisible: "Banho.*"
