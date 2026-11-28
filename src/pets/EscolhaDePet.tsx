@@ -17,16 +17,18 @@ interface Props {
   /** '' quer dizer todos os pets. */
   petId: string;
   aoMudar: (petId: string) => void;
+  /** Título da janela com a lista de pets. */
+  pergunta?: string;
 }
 
 /** Até este número de pets, as opções cabem lado a lado como pílulas. */
 const MAXIMO_EM_PILULAS = 3;
 
 /**
- * Filtro de pet do Hoje. Com poucos pets, pílulas em ordem alfabética (nenhum parece
+ * Filtro de pet do Hoje (e da Pantera e da Agenda, com "Todos" primeiro). Com poucos pets, pílulas em ordem alfabética (nenhum parece
  * "preferido"); com mais, um botão que abre uma janela com a lista e as fotos.
  */
-export function EscolhaDePet({ pets, petId, aoMudar }: Props) {
+export function EscolhaDePet({ pets, petId, aoMudar, pergunta = 'Ver o dia de qual pet?' }: Props) {
   const [aberta, setAberta] = useState(false);
   const ordenados = [...pets].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
   const escolhido = ordenados.find((p) => p.id === petId);
@@ -74,7 +76,7 @@ export function EscolhaDePet({ pets, petId, aoMudar }: Props) {
         <Icone nome="chevron-down" tamanho={20} cor={cores.textoSecundario} />
       </Pressable>
 
-      <Gaveta aberta={aberta} titulo="Ver o dia de qual pet?" aoFechar={() => setAberta(false)}>
+      <Gaveta aberta={aberta} titulo={pergunta} aoFechar={() => setAberta(false)}>
 {[{ id: '', nome: 'Todos os pets' } as PetEscolhivel, ...ordenados].map((p) => {
                 const ativo = petId === p.id;
                 return (

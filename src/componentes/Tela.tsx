@@ -6,7 +6,7 @@ import { Animated, Easing, KeyboardAvoidingView, Platform, Pressable, RefreshCon
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { criarEstilos } from '../tema/estilos';
 import { cores, espaco } from '../tema/tokens';
-import { ESPACO_DA_DOCK, useDentroDaDock } from './Dock';
+import { ESPACO_DA_DOCK, useComDockGlobal, useDentroDaDock } from './Dock';
 import { FundoOnca } from './FundoOnca';
 import { Icone } from './Icone';
 import type { NomeIcone } from './Icone';
@@ -123,6 +123,7 @@ export function Tela({
 }: Props) {
   // Nas abas, a dock flutua sobre o fim da tela: o conteúdo ganha espaço para não ficar atrás dela.
   const naDock = useDentroDaDock();
+  const comDockGlobal = useComDockGlobal();
   // As telas das abas são o começo da navegação: não têm voltar.
   const voltar = voltarPedido ?? (!naDock && (podeVoltar() || destinoSemHistorico() !== null));
   const [atualizando, setAtualizando] = useState(false);
@@ -216,7 +217,7 @@ export function Tela({
           estilos.conteudo,
           comBarra && estilos.conteudoComVoltar,
           vidro && estilos.conteudoComVidro,
-          naDock && { paddingBottom: ESPACO_DA_DOCK },
+          (naDock || comDockGlobal) && { paddingBottom: ESPACO_DA_DOCK },
           !!rodape && { paddingBottom: 104 },
         ]}
         scrollEventThrottle={16}
