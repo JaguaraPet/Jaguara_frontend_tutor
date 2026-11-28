@@ -109,7 +109,7 @@ export default function Despesas() {
       <Gaveta aberta={formulario} titulo="Nova despesa" aoFechar={() => setFormulario(false)}>
           <Campo rotulo="Descrição" value={descricao} onChangeText={setDescricao} erro={erros.descricao} />
           <Campo rotulo="Valor (R$)" keyboardType="decimal-pad" value={valor} onChangeText={setValor} erro={erros.valor} />
-          <Campo
+          <Campo seletor="data"
             rotulo="Data (DD/MM/AAAA)"
             keyboardType="number-pad"
             value={data}

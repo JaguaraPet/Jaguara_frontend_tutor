@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react-nativ
 import { router } from 'expo-router';
 import { api } from '../api/cliente';
 import PerfilPet from '../app/pets/[petId]/index';
-import { proximaDose, textoIdade } from './perfil';
+import { proximaDose, textoIdade, vacinasAtrasadas } from './perfil';
 
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), replace: jest.fn(), back: jest.fn() },
@@ -59,6 +59,19 @@ describe('UC-04 · Perfil do pet no app', () => {
         '2026-11-22',
       ),
     ).toEqual({ nomeVacina: 'Raiva', data: '2026-12-01' });
+  });
+
+  it('deve marcar como atrasada só a dose mais nova de cada vacina que já venceu', () => {
+    const atrasadas = vacinasAtrasadas(
+      [
+        { nomeVacina: 'V5 felina', dataAplicacao: '2025-11-10', dataProximaDose: '2026-11-10' },
+        // Raiva antiga venceu, mas já foi refeita: não conta.
+        { nomeVacina: 'Raiva', dataAplicacao: '2024-01-05', dataProximaDose: '2025-01-05' },
+        { nomeVacina: 'raiva', dataAplicacao: '2025-01-05', dataProximaDose: '2026-12-20' },
+      ],
+      '2026-11-25',
+    );
+    expect(atrasadas.map((v) => v.nomeVacina)).toEqual(['V5 felina']);
   });
 
   it('CT-37-01: deve mostrar os dados e a alergia grave em destaque', async () => {

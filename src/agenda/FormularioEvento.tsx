@@ -46,21 +46,21 @@ export function FormularioEvento({ inicial, tituloBotao, tituloErro, aoSalvar, a
         Tipo
       </Texto>
       <Opcoes<TipoEvento> rotulo="Tipo" opcoes={TIPOS_EVENTO} valor={v.tipo} aoMudar={(t) => setV((a) => ({ ...a, tipo: t }))} />
-      <Campo
+      <Campo seletor="data"
         rotulo="Data (DD/MM/AAAA)"
         keyboardType="number-pad"
         value={v.data}
         onChangeText={(t) => mudar('data')(mascararData(t))}
         erro={erros.data}
       />
-      <Campo
+      <Campo seletor="hora"
         rotulo="Início (HH:MM)"
         keyboardType="number-pad"
         value={v.inicio}
         onChangeText={(t) => mudar('inicio')(mascararHora(t))}
         erro={erros.inicio}
       />
-      <Campo
+      <Campo seletor="hora"
         rotulo="Fim (opcional)"
         keyboardType="number-pad"
         ajuda="Sem fim, o evento ocupa uma hora."

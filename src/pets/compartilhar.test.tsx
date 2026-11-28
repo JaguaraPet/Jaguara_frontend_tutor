@@ -25,6 +25,10 @@ describe('UC-11 · Compartilhar perfil no app', () => {
 
   it('deve validar e calcular a validade', () => {
     expect(problemaNoCompartilhamento({ modo: 'EMAIL', email: 'a@b.com', empresaId: '', escopos: [] })).toMatch(/Escolha/);
+    expect(problemaNoCompartilhamento({ modo: 'EMAIL', email: 'a@b.com', empresaId: '', escopos: ['SINTOMAS'] })).toMatch(/só podem ser compartilhados com empresas/);
+    // Ficha para quem cuida: rotinas, alimentação e peso também por e-mail.
+    expect(problemaNoCompartilhamento({ modo: 'EMAIL', email: 'a@b.com', empresaId: '', escopos: ['ROTINAS', 'ALIMENTACAO', 'PESO'] })).toBeNull();
+    expect(problemaNoCompartilhamento({ modo: 'EMPRESA', email: '', empresaId: 'e1', escopos: ['PESO', 'ALIMENTACAO', 'ROTINAS'] })).toBeNull();
     expect(problemaNoCompartilhamento({ modo: 'EMAIL', email: 'a@b.com', empresaId: '', escopos: ['EDICAO_CLINICA'] })).toMatch(
       /só para empresas/,
     );

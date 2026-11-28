@@ -1,6 +1,9 @@
+import * as Sharing from 'expo-sharing';
 import { router } from 'expo-router';
-import { useState } from 'react';
-import { Image, Share, View } from 'react-native';
+import { useRef, useState } from 'react';
+import type { ComponentRef } from 'react';
+import { Image, Platform, Share, View } from 'react-native';
+import { captureRef } from 'react-native-view-shot';
 import type { components } from '../api/esquema';
 import { Botao, RolagemLateral, Texto } from '../componentes';
 import { criarEstilos } from '../tema/estilos';
@@ -10,6 +13,10 @@ import { FotoPet } from './FotoPet';
 type Celebracao = NonNullable<components['schemas']['HojeTutor']['celebracoes']>[number];
 
 const CANTO = require('../../assets/images/onca-canto.png');
+const FUNDO = require('../../assets/images/onca-fundo-escuro.png');
+
+/** Cores fixas da imagem dos stories: fica igual no modo claro e no escuro. */
+const HISTORIA = { fundo: '#1A3826', texto: '#FBF5E6', destaque: '#F5B700', suave: '#CFE3D2' };
 
 const anos = (n: number) => `${n} ${n === 1 ? 'ano' : 'anos'}`;
 
@@ -45,7 +52,39 @@ interface Props {
  */
 export function Comemoracoes({ celebracoes, fotos = {} }: Props) {
   const [largura, setLargura] = useState(0);
+  /** A comemoração sendo transformada em imagem para os stories. */
+  const [historia, setHistoria] = useState<Celebracao | null>(null);
+  const [gerando, setGerando] = useState(false);
+  const imagem = useRef<ComponentRef<typeof View>>(null);
   if (celebracoes.length === 0) return null;
+
+  // No celular, compartilha uma imagem vertical (9:16), que o Instagram e o WhatsApp aceitam
+  // nos stories e no status; no navegador, o texto.
+  async function compartilhar(c: Celebracao) {
+    const t = textoDaComemoracao(c);
+    if (Platform.OS === 'web' || !(await Sharing.isAvailableAsync().catch(() => false))) {
+      void Share.share({ message: t.mensagem });
+      return;
+    }
+    setGerando(true);
+    setHistoria(c);
+  }
+
+  async function imagemPronta() {
+    const c = historia;
+    if (!c || !imagem.current) return;
+    try {
+      // Espera a foto do pet carregar antes de fotografar o cartão.
+      await new Promise((r) => setTimeout(r, 350));
+      const uri = await captureRef(imagem, { format: 'png', quality: 1, width: 1080, height: 1920 });
+      await Sharing.shareAsync(uri, { mimeType: 'image/png', dialogTitle: textoDaComemoracao(c).titulo, UTI: 'public.png' });
+    } catch {
+      void Share.share({ message: textoDaComemoracao(c).mensagem });
+    } finally {
+      setGerando(false);
+      setHistoria(null);
+    }
+  }
 
   const cartao = (c: Celebracao) => {
     const t = textoDaComemoracao(c);
@@ -66,7 +105,7 @@ export function Comemoracoes({ celebracoes, fotos = {} }: Props) {
           </View>
         </View>
         <View style={estilos.acoes}>
-          <Botao titulo="Compartilhar" onPress={() => void Share.share({ message: t.mensagem })} />
+          <Botao titulo="Compartilhar nos stories" icone="share-variant" carregando={gerando} onPress={() => void compartilhar(c)} />
           <Botao
             titulo="Ver o álbum"
             variante="secundaria"
@@ -77,11 +116,41 @@ export function Comemoracoes({ celebracoes, fotos = {} }: Props) {
     );
   };
 
-  if (celebracoes.length === 1) return cartao(celebracoes[0]);
+  // A imagem dos stories é desenhada fora da tela, só enquanto é gerada.
+  const desenhoDaHistoria = historia && (
+    <View style={estilos.foraDaTela} pointerEvents="none" importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+      <View ref={imagem} testID="imagem-dos-stories" collapsable={false} style={estilos.historia} onLayout={() => void imagemPronta()}>
+        <Image source={FUNDO} style={estilos.historiaFundo} resizeMode="cover" />
+        <Image source={CANTO} style={estilos.historiaCanto} />
+        <Texto negrito style={[estilos.historiaChamada, { color: HISTORIA.destaque }]}>
+          {textoDaComemoracao(historia).chamada}
+        </Texto>
+        <View style={estilos.historiaFoto}>
+          <FotoPet petId={historia.petId} nome={historia.petNome} fotoUrl={fotos[historia.petId] ?? undefined} tamanho={190} />
+        </View>
+        <Texto negrito style={[estilos.historiaTitulo, { color: HISTORIA.texto }]}>
+          {textoDaComemoracao(historia).destaque}
+        </Texto>
+        <Texto style={[estilos.historiaDetalhe, { color: HISTORIA.suave }]}>{textoDaComemoracao(historia).detalhe}</Texto>
+        <Texto negrito style={[estilos.historiaMarca, { color: HISTORIA.destaque }]}>
+          Jaguara
+        </Texto>
+      </View>
+    </View>
+  );
+
+  if (celebracoes.length === 1)
+    return (
+      <>
+        {cartao(celebracoes[0])}
+        {desenhoDaHistoria}
+      </>
+    );
 
   // Mais de uma festa no dia: os cartões passam de lado, para não empurrar o resto da tela.
   return (
     <View onLayout={(e) => setLargura(e.nativeEvent.layout.width)}>
+      {desenhoDaHistoria}
       {largura > 0 && (
         <RolagemLateral
           snapToInterval={largura * 0.86 + espaco.md}
@@ -112,4 +181,22 @@ const estilos = criarEstilos(() => ({
   textos: { flex: 1, gap: 2 },
   destaque: { fontSize: 22, lineHeight: 26 },
   acoes: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco.sm, alignItems: 'center' },
+  foraDaTela: { position: 'absolute', left: -10000, top: 0, opacity: 1 },
+  historia: {
+    width: 360,
+    height: 640,
+    backgroundColor: HISTORIA.fundo,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: espaco.lg,
+    padding: espaco.xl,
+    overflow: 'hidden',
+  },
+  historiaFundo: { position: 'absolute', top: 0, left: 0, width: 360, height: 640, opacity: 0.35 },
+  historiaCanto: { position: 'absolute', top: 0, right: 0, width: 220, height: 112 },
+  historiaChamada: { fontSize: 18, letterSpacing: 1, textTransform: 'uppercase', textAlign: 'center' },
+  historiaFoto: { borderWidth: 6, borderColor: HISTORIA.destaque, borderRadius: 999 },
+  historiaTitulo: { fontSize: 38, lineHeight: 44, textAlign: 'center' },
+  historiaDetalhe: { fontSize: 17, textAlign: 'center' },
+  historiaMarca: { position: 'absolute', bottom: 40, fontSize: 22, letterSpacing: 2 },
 }));

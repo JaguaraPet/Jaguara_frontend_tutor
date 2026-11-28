@@ -68,23 +68,39 @@ describe('PANTERA e assistente virtual no app (UC-43)', () => {
     expect(get).toHaveBeenCalledTimes(4);
   });
 
-  it('deve assinar, escolher o PIX e mostrar o código copia e cola', async () => {
+  it('deve assinar só um mês e pagar na página do Mercado Pago', async () => {
     jest
       .spyOn(api, 'GET')
       .mockImplementation(() => resposta({ plano: 'GRATUITO', vigente: false, precoMensal: 14.9 }));
     const post = jest.spyOn(api, 'POST').mockImplementation(((caminho: string) =>
       caminho === '/assinaturas'
         ? resposta({ id: 'as1', status: 'PENDENTE' }, 201)
-        : resposta({ id: 'p1', status: 'PENDENTE', qrCode: '00020126-PIX-TESTE' }, 201)) as never);
+        : resposta({ id: 'p1', status: 'ACEITO', valor: 14.9 }, 201)) as never);
     await render(<Pantera />);
     expect(await screen.findByText('R$ 14,90 por mês')).toBeOnTheScreen();
-    await fireEvent.press(screen.getByRole('button', { name: 'Tornar-se membro' }));
-    expect(await screen.findByRole('radio', { name: 'Boleto' })).toBeOnTheScreen();
-    await fireEvent.press(screen.getByRole('button', { name: 'Gerar código PIX' }));
-    expect(await screen.findByText('00020126-PIX-TESTE')).toBeOnTheScreen();
-    expect(post).toHaveBeenLastCalledWith('/pagamentos', {
-      body: { assinaturaId: 'as1', metodo: 'PIX' },
-    });
+    await fireEvent.press(screen.getByRole('button', { name: 'Pagar só este mês' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Pagar R$ 14,90' }));
+    expect(post).toHaveBeenLastCalledWith('/pagamentos', { body: { assinaturaId: 'as1' } });
+    expect(await screen.findByText('Pagamento confirmado')).toBeOnTheScreen();
+  });
+
+  it('deve ligar a renovação automática no cartão', async () => {
+    jest
+      .spyOn(api, 'GET')
+      .mockImplementationOnce(() => resposta({ plano: 'GRATUITO', vigente: false, precoMensal: 14.9 }))
+      .mockImplementation(() =>
+        resposta({
+          plano: 'PANTERA',
+          vigente: true,
+          precoMensal: 14.9,
+          assinatura: { id: 'as1', status: 'ATIVA', dataFim: '2026-12-25', renovacaoAutomatica: true },
+        }),
+      );
+    const post = jest.spyOn(api, 'POST').mockImplementation(() => resposta({ ativa: true }, 201) as never);
+    await render(<Pantera />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Renovar sozinho no cartão' }));
+    expect(post).toHaveBeenCalledWith('/assinaturas/automatica');
+    expect(await screen.findByText(/Renova sozinho no cartão/)).toBeOnTheScreen();
   });
 
   it('deve sugerir três perguntas curtas e enviar a escolhida com um toque', async () => {

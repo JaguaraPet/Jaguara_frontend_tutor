@@ -2,7 +2,7 @@ import { useContext, useEffect, useState } from 'react';
 import { Animated, View } from 'react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { criarEstilos } from '../tema/estilos';
-import { cores, espaco, raio } from '../tema/tokens';
+import { espaco, raio } from '../tema/tokens';
 import { Icone } from './Icone';
 import { Texto } from './Texto';
 
@@ -24,6 +24,13 @@ export function avisar(texto: string, tipo: Tipo = 'sucesso') {
   proximo += 1;
   ouvinte?.({ id: proximo, texto, tipo });
 }
+
+/**
+ * Cores fixas, iguais no claro e no escuro: fundo escuro com texto claro sempre tem contraste
+ * (antes o fundo seguia a cor do texto do tema e, no escuro, ficava branco com letra branca).
+ */
+const FUNDO: Record<Tipo, string> = { sucesso: '#1F3B2A', erro: '#8C1D17', info: '#1E2B33' };
+const TEXTO = '#FAF6EC';
 
 const ICONE: Record<Tipo, 'check-circle' | 'alert-circle' | 'information'> = {
   sucesso: 'check-circle',
@@ -62,15 +69,15 @@ export function Avisos() {
         accessibilityLiveRegion="polite"
         style={[
           estilos.aviso,
-          atual.tipo === 'erro' && { backgroundColor: cores.erroEscuro },
+          { backgroundColor: FUNDO[atual.tipo] },
           {
             opacity: posicao,
             transform: [{ translateY: posicao.interpolate({ inputRange: [0, 1], outputRange: [24, 0] }) }],
           },
         ]}
       >
-        <Icone nome={ICONE[atual.tipo]} tamanho={20} cor={cores.branco} />
-        <Texto cor={cores.branco} negrito style={estilos.texto}>
+        <Icone nome={ICONE[atual.tipo]} tamanho={20} cor={TEXTO} />
+        <Texto cor={TEXTO} negrito style={estilos.texto}>
           {atual.texto}
         </Texto>
       </Animated.View>
@@ -88,7 +95,8 @@ const estilos = criarEstilos(() => ({
     paddingVertical: espaco.md,
     paddingHorizontal: espaco.lg,
     borderRadius: raio.pilula,
-    backgroundColor: cores.texto,
+    borderWidth: 1,
+    borderColor: 'rgba(250, 246, 236, 0.18)',
     shadowColor: '#000',
     shadowOpacity: 0.2,
     shadowRadius: 12,

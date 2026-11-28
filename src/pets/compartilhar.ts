@@ -3,7 +3,11 @@ import type { components } from '../api/esquema';
 
 export type Escopo = components['schemas']['CompartilhamentoEntrada']['escopos'][number];
 
-export const ESCOPOS: { valor: Escopo; rotulo: string }[] = [
+/**
+ * soEmpresas: sintomas, cio e o registro na saúde só vão para empresas. Peso, alimentação e
+ * rotinas vão também por e-mail, na ficha para quem cuida (pet sitter, parente).
+ */
+export const ESCOPOS: { valor: Escopo; rotulo: string; soEmpresas?: boolean }[] = [
   { valor: 'PERFIL_BASICO', rotulo: 'Perfil básico' },
   { valor: 'VACINAS', rotulo: 'Vacinas' },
   { valor: 'ALERGIAS', rotulo: 'Alergias' },
@@ -11,7 +15,12 @@ export const ESCOPOS: { valor: Escopo; rotulo: string }[] = [
   { valor: 'EXAMES', rotulo: 'Exames' },
   { valor: 'DOCUMENTOS', rotulo: 'Documentos' },
   { valor: 'LINHA_DO_TEMPO', rotulo: 'Linha do tempo' },
-  { valor: 'EDICAO_CLINICA', rotulo: 'Registrar na saúde (só empresas)' },
+  { valor: 'ROTINAS', rotulo: 'Rotinas' },
+  { valor: 'ALIMENTACAO', rotulo: 'Alimentação' },
+  { valor: 'PESO', rotulo: 'Peso' },
+  { valor: 'SINTOMAS', rotulo: 'Sintomas', soEmpresas: true },
+  { valor: 'CIO', rotulo: 'Cio', soEmpresas: true },
+  { valor: 'EDICAO_CLINICA', rotulo: 'Registrar na saúde (só empresas)', soEmpresas: true },
 ];
 
 export const rotuloEscopo = (e: string) => ESCOPOS.find((x) => x.valor === e)?.rotulo ?? e;
@@ -40,6 +49,8 @@ export function problemaNoCompartilhamento(c: {
   if (c.modo === 'EMAIL') {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c.email.trim())) return 'Informe o e-mail de quem vai receber.';
     if (c.escopos.includes('EDICAO_CLINICA')) return 'Registrar na saúde vale só para empresas.';
+    if (c.escopos.some((e) => ESCOPOS.find((x) => x.valor === e)?.soEmpresas))
+      return 'Sintomas e cio só podem ser compartilhados com empresas.';
   } else if (!c.empresaId) {
     return 'Escolha a empresa.';
   }

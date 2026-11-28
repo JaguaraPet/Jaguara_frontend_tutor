@@ -1,3 +1,4 @@
+import { ContaDoAgendamento } from '../../agendamento/ContaDoAgendamento';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -5,6 +6,7 @@ import { TIPOS_EVENTO, horaDe, porDia, rotuloDoDia } from '../../agenda/agenda';
 import { api } from '../../api/cliente';
 import type { components } from '../../api/esquema';
 import { Alerta, Botao, Cartao, Confirmacao, Esqueleto, Icone, Tela, Texto, Vazio } from '../../componentes';
+import { RespostaRemarcacao } from '../../agendamento/RespostaRemarcacao';
 import { EscolhaDePet } from '../../pets/EscolhaDePet';
 import { cores, espaco } from '../../tema/tokens';
 
@@ -154,7 +156,16 @@ export default function Agenda() {
                 rotuloAcessivel={e.origem === 'MANUAL' ? `Alterar ${e.titulo}` : undefined}
               >
                 {e.descricao ? <Texto>{e.descricao}</Texto> : null}
-                {e.origem === 'AGENDAMENTO' && new Date(e.dataHoraInicio) > new Date() &&
+                {e.origem === 'AGENDAMENTO' && e.remarcadoDe && e.id && (
+                  <RespostaRemarcacao
+                    agendamentoId={e.id}
+                    remarcadoDe={e.remarcadoDe}
+                    novoInicio={e.dataHoraInicio}
+                    empresa={e.local}
+                    aoResponder={() => setVersao((v) => v + 1)}
+                  />
+                )}
+                {e.origem === 'AGENDAMENTO' && !e.remarcadoDe && new Date(e.dataHoraInicio) > new Date() &&
                   (e.confirmado ? (
                     <View style={estilos.confirmada}>
                       <Icone nome="check-circle" tamanho={18} cor={cores.sucesso} />
@@ -168,6 +179,18 @@ export default function Agenda() {
                       onPress={() => void confirmar(e)}
                     />
                   ))}
+                {e.origem === 'AGENDAMENTO' && e.id && !e.remarcadoDe && (
+                  <ContaDoAgendamento
+                    agendamentoId={e.id}
+                    titulo={e.titulo}
+                    pet={e.petNome ?? undefined}
+                    situacao={e.situacaoPagamento}
+                    saldo={e.saldo}
+                    pagamentoAntecipado={e.pagamentoAntecipado}
+                    estadia={e.estadia}
+                    entradaEm={e.entradaEm}
+                  />
+                )}
                 {e.origem === 'MANUAL' && (
                   <Botao
                     titulo="Excluir"

@@ -7,7 +7,7 @@ import { Alerta, Botao, Campo, Cartao, Esqueleto, Gaveta, Icone, Tela, Texto, Va
 import { hojeBrasilia } from '../../../pets/datas';
 import { mensagemDaApi } from '../../../pets/erros';
 import { dataBr, mascararData } from '../../../pets/formulario';
-import { proximaDose } from '../../../pets/perfil';
+import { proximaDose, vacinasAtrasadas } from '../../../pets/perfil';
 import { montarVacina } from '../../../saude/vacina';
 import type { ValoresVacina } from '../../../saude/vacina';
 import { cores, coresSuaves, espaco } from '../../../tema/tokens';
@@ -75,10 +75,21 @@ export default function Vacinas() {
   }
 
   const proxima = proximaDose(lista ?? [], hoje);
+  const atrasadas = vacinasAtrasadas(lista ?? [], hoje);
+  const idsAtrasados = new Set(atrasadas.map((x) => x.id));
 
   return (
     <Tela aoAtualizar={() => setVersao((n) => n + 1)} acao={{ rotulo: 'Registrar vacina', aoTocar: () => setFormulario(true) }} titulo="Vacinas" subtitulo="Histórico em ordem de aplicação.">
       {aviso && <Alerta tipo={aviso.tipo} titulo={aviso.titulo} mensagem={aviso.mensagem} />}
+      {atrasadas.length > 0 && (
+        <Alerta
+          tipo="erro"
+          titulo={atrasadas.length === 1 ? `Vacina atrasada: ${atrasadas[0].nomeVacina}` : `${atrasadas.length} vacinas atrasadas`}
+          mensagem={atrasadas
+            .map((x) => `${atrasadas.length > 1 ? `${x.nomeVacina}: a` : 'A'} próxima dose era em ${dataBr(x.dataProximaDose!)}.`)
+            .join(' ')}
+        />
+      )}
       {proxima && (
         <Alerta
           tipo="info"
@@ -88,7 +99,7 @@ export default function Vacinas() {
       )}
       <Gaveta aberta={formulario} titulo="Nova vacinação" aoFechar={() => setFormulario(false)}>
           <Campo rotulo="Vacina" value={v.nome} onChangeText={mudar('nome')} erro={erros.nome} />
-          <Campo
+          <Campo seletor="data" ate={hojeBrasilia()}
             rotulo="Data da aplicação (DD/MM/AAAA)"
             keyboardType="number-pad"
             value={v.aplicacao}
@@ -102,7 +113,7 @@ export default function Vacinas() {
             onChangeText={mudar('responsavel')}
             erro={erros.responsavel}
           />
-          <Campo
+          <Campo seletor="data"
             rotulo="Próxima dose (opcional)"
             keyboardType="number-pad"
             value={v.proximaDose}
@@ -138,7 +149,17 @@ export default function Vacinas() {
             {(x.fabricante || x.lote) && (
               <Texto variante="legenda">{[x.fabricante, x.lote && `lote ${x.lote}`].filter(Boolean).join(' · ')}</Texto>
             )}
-            {x.dataProximaDose && <Texto>Próxima dose: {dataBr(x.dataProximaDose)}</Texto>}
+            {x.dataProximaDose &&
+              (idsAtrasados.has(x.id) ? (
+                <View style={estilos.atrasada} accessibilityLabel={`Atrasada desde ${dataBr(x.dataProximaDose)}`}>
+                  <Icone nome="alert-circle-outline" tamanho={16} cor={cores.erro} />
+                  <Texto variante="legenda" cor={cores.erro}>
+                    Atrasada desde {dataBr(x.dataProximaDose)}
+                  </Texto>
+                </View>
+              ) : (
+                <Texto>Próxima dose: {dataBr(x.dataProximaDose)}</Texto>
+              ))}
             {x.observacoes ? <Texto variante="legenda">{x.observacoes}</Texto> : null}
           </Cartao>
         ))
@@ -148,6 +169,16 @@ export default function Vacinas() {
 }
 
 const estilos = criarEstilos(() => ({
+  atrasada: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: espaco.xs,
+    alignSelf: 'flex-start',
+    paddingHorizontal: espaco.sm,
+    paddingVertical: 2,
+    borderRadius: 999,
+    backgroundColor: coresSuaves.erro,
+  },
   selo: {
     flexDirection: 'row',
     alignItems: 'center',

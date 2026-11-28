@@ -119,7 +119,7 @@ export default function Alergias() {
             valor={gravidade}
             aoMudar={setGravidade}
           />
-          <Campo
+          <Campo seletor="data" ate={hojeBrasilia()}
             rotulo="Identificada em (opcional, DD/MM/AAAA)"
             keyboardType="number-pad"
             value={data}

@@ -135,7 +135,7 @@ export function FormularioPet({ inicial, tituloBotao, edicao = false, aoSalvar }
 
   const detalhes = (
     <>
-      <Campo
+      <Campo seletor="data" ate={hojeBrasilia()}
         rotulo="Data de nascimento (opcional)"
         placeholder="DD/MM/AAAA"
         keyboardType="number-pad"
@@ -143,7 +143,7 @@ export function FormularioPet({ inicial, tituloBotao, edicao = false, aoSalvar }
         onChangeText={(t) => mudar('nascimento', mascararData(t))}
         erro={erros.nascimento}
       />
-      <Campo
+      <Campo seletor="numero" passo={0.1}
         rotulo="Peso em kg (opcional)"
         placeholder="12,5"
         keyboardType="decimal-pad"

@@ -123,7 +123,7 @@ export default function Exames() {
       {aviso && <Alerta tipo={aviso.tipo} titulo={aviso.titulo} mensagem={aviso.mensagem} />}
       <Gaveta aberta={formulario} titulo={editando ? 'Alterar exame' : 'Novo exame'} aoFechar={fecharFormulario}>
           <Campo rotulo="Exame" value={tipo} onChangeText={setTipo} erro={erros.tipo} />
-          <Campo
+          <Campo seletor="data"
             rotulo="Data (DD/MM/AAAA)"
             keyboardType="number-pad"
             value={data}

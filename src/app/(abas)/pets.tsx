@@ -19,7 +19,6 @@ const FILTROS: { valor: Status; rotulo: string }[] = [
 const VAZIO: Record<Status, string> = {
   ATIVO: 'Você ainda não cadastrou pets.',
   ARQUIVADO: 'Nenhum pet arquivado.',
-  FALECIDO: 'Nenhum pet aqui.',
 };
 
 /** Detalhe de cada pet na lista: espécie, raça e idade. */

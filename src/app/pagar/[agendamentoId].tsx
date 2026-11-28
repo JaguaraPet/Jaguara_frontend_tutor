@@ -1,79 +1,38 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { api } from '../../api/cliente';
-import { Alerta, Botao, Tela } from '../../componentes';
-import { CobrancaPendente, FormularioPagamento, type Meio, type Pagamento } from '../../pagamento/FormularioPagamento';
+import { useState } from 'react';
+import { Botao, Tela } from '../../componentes';
+import { PagarComMercadoPago, type Alvo } from '../../pagamento/PagarComMercadoPago';
 
 const reais = (v: number) => `R$ ${v.toFixed(2).replace('.', ',')}`;
 
-/** Realizar pagamento de um agendamento com PIX, cartão ou boleto (UC-44, RN27, RN39). */
+/**
+ * Realizar pagamento (UC-44, RN27, RN39): um atendimento (antes, no dia, depois ou só os
+ * adicionais), um pedido de produtos, um pacote de diárias ou a mensalidade de um plano. O tutor
+ * paga na página do Mercado Pago; a API cobra só o que falta pagar.
+ */
 export default function Pagar() {
-  const { agendamentoId, servico, valor } = useLocalSearchParams<{ agendamentoId: string; servico?: string; valor?: string }>();
-  const [meio, setMeio] = useState<Meio>('PIX');
-  const [pagamento, setPagamento] = useState<Pagamento | null>(null);
-
-  // PIX pendente: confere a cada 5 segundos se o banco confirmou (o webhook atualiza a API).
-  useEffect(() => {
-    if (pagamento?.status !== 'PENDENTE' || pagamento.metodo !== 'PIX') return;
-    const id = setInterval(() => {
-      void api.GET('/pagamentos').then(({ data }) => {
-        const atual = data?.find((p) => p.id === pagamento.id);
-        if (atual && atual.status !== 'PENDENTE') setPagamento({ ...pagamento, ...atual });
-      });
-    }, 5000);
-    return () => clearInterval(id);
-  }, [pagamento]);
-
+  const { agendamentoId, servico, valor, tipo } = useLocalSearchParams<{
+    agendamentoId: string;
+    servico?: string;
+    valor?: string;
+    tipo?: 'atendimento' | 'pedido' | 'pacote' | 'plano';
+  }>();
+  const alvo: Alvo =
+    tipo === 'pedido'
+      ? { pedidoId: agendamentoId }
+      : tipo === 'pacote'
+        ? { pacoteId: agendamentoId }
+        : tipo === 'plano'
+          ? { assinaturaClienteId: agendamentoId }
+          : { agendamentoId };
+  const [pago, setPago] = useState(false);
   const titulo = servico ? `Pagar ${servico}` : 'Pagamento';
-  const subtitulo = valor ? `Valor contratado: ${reais(Number(valor))}` : undefined;
-
-  if (pagamento?.status === 'ACEITO') {
-    return (
-      <Tela titulo={titulo} subtitulo={subtitulo}>
-        <Alerta
-          tipo="sucesso"
-          titulo="Pagamento confirmado"
-          mensagem={`Recebemos ${reais(pagamento.valor ?? 0)}. A empresa também foi avisada.`}
-        />
-        <Botao titulo="Voltar" larguraTotal onPress={() => router.back()} />
-      </Tela>
-    );
-  }
-
-  if (pagamento?.status === 'RECUSADO' || pagamento?.status === 'CANCELADO') {
-    return (
-      <Tela titulo={titulo} subtitulo={subtitulo}>
-        <Alerta
-          tipo="erro"
-          titulo="Pagamento não aprovado"
-          mensagem={pagamento.motivoRecusa ?? 'O gateway não aprovou a transação. Nada foi cobrado.'}
-        />
-        <Botao titulo="Tentar outro meio" larguraTotal onPress={() => setPagamento(null)} />
-      </Tela>
-    );
-  }
-
-  if (pagamento?.status === 'PENDENTE' && (pagamento.qrCode || pagamento.boleto)) {
-    return (
-      <Tela titulo={titulo} subtitulo={subtitulo}>
-        <CobrancaPendente pagamento={pagamento} />
-        {pagamento.qrCode && (
-          <Alerta tipo="info" titulo="Aguardando o banco" mensagem="Esta tela atualiza sozinha quando o PIX for confirmado." />
-        )}
-      </Tela>
-    );
-  }
+  const subtitulo = valor ? `${tipo ? 'Falta pagar' : 'Valor contratado'}: ${reais(Number(valor))}` : undefined;
 
   return (
     <Tela titulo={titulo} subtitulo={subtitulo}>
-      <FormularioPagamento
-        alvo={{ agendamentoId }}
-        meioInicial={meio}
-        aoPagar={(novo, usado) => {
-          setMeio(usado);
-          setPagamento(novo);
-        }}
-      />
+      <PagarComMercadoPago alvo={alvo} valor={valor ? Number(valor) : undefined} aoPagar={() => setPago(true)} />
+      {pago && <Botao titulo="Voltar" larguraTotal onPress={() => router.back()} />}
     </Tela>
   );
 }

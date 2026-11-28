@@ -29,6 +29,7 @@ const ICONE: Record<Tipo, NomeIcone> = {
   ESCOVACAO: 'toothbrush',
   AREIA: 'broom',
   ALIMENTACAO: 'bowl-mix-outline',
+  PESAGEM: 'scale-bathroom',
   OUTRO: 'star-outline',
 };
 
@@ -181,7 +182,7 @@ export default function Rotinas() {
             aoMudar={(f) => setRascunho({ ...rascunho, frequencia: f })}
           />
           {rascunho.frequencia === 'INTERVALO_DIAS' && (
-            <Campo
+            <Campo seletor="numero" minimo={1}
               rotulo="A cada quantos dias"
               keyboardType="number-pad"
               value={rascunho.intervaloDias}

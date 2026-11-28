@@ -5,6 +5,7 @@ import { api } from '../../../api/cliente';
 import type { components } from '../../../api/esquema';
 import { Alerta, Botao, Campo, Cartao, Confirmacao, Esqueleto, Opcoes, Tela, Texto } from '../../../componentes';
 import { mensagemDaApi } from '../../../pets/erros';
+import { PetSitters } from '../../../pets/PetSitters';
 import { espaco } from '../../../tema/tokens';
 
 type Responsavel = components['schemas']['Responsavel'];
@@ -149,6 +150,7 @@ export default function Responsaveis() {
           <Botao titulo="Adicionar" larguraTotal carregando={salvando} onPress={() => void convidar()} />
         </Cartao>
       )}
+      <PetSitters petId={petId} souPrincipal={souPrincipal} />
     </Tela>
   );
 }

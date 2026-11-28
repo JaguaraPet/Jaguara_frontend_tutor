@@ -2,12 +2,16 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Linking, Pressable, View } from 'react-native';
 import { api } from '../../api/cliente';
+import { PlanosDaEmpresa } from '../../pagamento/PlanosDaEmpresa';
 import { duracao, local, preco, rotuloCategoria, rotuloTipo } from '../../catalogo/catalogo';
 import type { EmpresaPublica, Servico } from '../../catalogo/catalogo';
+import type { components } from '../../api/esquema';
 import { Abas, Alerta, Botao, Cartao, Esqueleto, Icone, PainelDaAba, Tela, Texto, Vazio } from '../../componentes';
 import type { Aba } from '../../componentes';
 import { criarEstilos } from '../../tema/estilos';
 import { cores, espaco, raio } from '../../tema/tokens';
+
+type Produto = components['schemas']['Produto'];
 
 const FALHA = 'Não deu para abrir a empresa agora. Tente de novo.';
 
@@ -20,7 +24,7 @@ const PAGAMENTO: Record<string, string> = {
 };
 const rotuloPagamento = (forma: string) => PAGAMENTO[forma] ?? forma;
 
-type Parte = 'servicos' | 'sobre';
+type Parte = 'servicos' | 'produtos' | 'planos' | 'sobre';
 
 /**
  * Perfil público da empresa e catálogo de serviços ativos (UC-33): logo no topo, nota e preço
@@ -30,6 +34,8 @@ export default function PerfilEmpresa() {
   const { empresaId } = useLocalSearchParams<{ empresaId: string }>();
   const [empresa, setEmpresa] = useState<EmpresaPublica | null>(null);
   const [servicos, setServicos] = useState<Servico[]>([]);
+  const [produtos, setProdutos] = useState<Produto[]>([]);
+  const [planos, setPlanos] = useState<components['schemas']['PlanoCliente'][]>([]);
   const [erro, setErro] = useState<string | null>(null);
   const [parte, setParte] = useState<Parte>('servicos');
   const [versao, setVersao] = useState(0);
@@ -38,9 +44,11 @@ export default function PerfilEmpresa() {
     let ativo = true;
     const carregar = async () => {
       const caminho = { params: { path: { empresaId } } };
-      const [perfil, catalogo] = await Promise.all([
+      const [perfil, catalogo, loja, mensais] = await Promise.all([
         api.GET('/empresas/{empresaId}', caminho),
         api.GET('/empresas/{empresaId}/servicos', caminho),
+        api.GET('/empresas/{empresaId}/produtos', caminho).catch(() => ({ data: [] as Produto[] })),
+        api.GET('/empresas/{empresaId}/planos', caminho).catch(() => ({ data: [] })),
       ]);
       if (!ativo) return;
       if (!perfil.data) {
@@ -49,6 +57,8 @@ export default function PerfilEmpresa() {
       }
       setEmpresa(perfil.data);
       setServicos((catalogo.data ?? []).filter((s) => s.ativo !== false));
+      setProdutos((loja.data ?? []).filter((p) => p.ativo));
+      setPlanos(mensais.data ?? []);
     };
     carregar().catch(() => {
       if (ativo) setErro(FALHA);
@@ -77,6 +87,8 @@ export default function PerfilEmpresa() {
   const nome = empresa.nomeFantasia ?? 'Empresa';
   const abas: Aba<Parte>[] = [
     { chave: 'servicos', rotulo: 'Serviços', contador: servicos.length },
+    ...(produtos.length > 0 ? [{ chave: 'produtos' as const, rotulo: 'Produtos', contador: produtos.length }] : []),
+    ...(planos.length > 0 ? [{ chave: 'planos' as const, rotulo: 'Planos', contador: planos.length }] : []),
     { chave: 'sobre', rotulo: 'Sobre' },
   ];
   const whatsapp = empresa.whatsapp ? `https://wa.me/55${empresa.whatsapp.replace(/\D/g, '')}` : null;
@@ -141,9 +153,12 @@ export default function PerfilEmpresa() {
                 <Cartao key={servico.id} titulo={servico.nome} subtitulo={rotuloCategoria(servico.categoria)}>
                   <Texto>{servico.descricao}</Texto>
                   <View style={estilos.linha}>
-                    <Texto negrito>{preco(servico.preco)}</Texto>
+                    <Texto negrito>
+                      {preco(servico.preco)}
+                      {servico.cobranca === 'POR_DIARIA' ? ' a diária' : ''}
+                    </Texto>
                     <Texto variante="legenda" cor={cores.textoSecundario}>
-                      {duracao(servico.duracaoMinutos)}
+                      {servico.cobranca === 'POR_DIARIA' ? 'Escolha a entrada e as diárias' : duracao(servico.duracaoMinutos)}
                     </Texto>
                   </View>
                   <Botao
@@ -153,7 +168,14 @@ export default function PerfilEmpresa() {
                     onPress={() =>
                       router.push({
                         pathname: '/solicitar/[servicoId]',
-                        params: { servicoId: servico.id!, servico: servico.nome, empresa: nome },
+                        params: {
+                          empresaId,
+                          servicoId: servico.id!,
+                          servico: servico.nome,
+                          empresa: nome,
+                          preco: String(servico.preco),
+                          ...(servico.cobranca === 'POR_DIARIA' ? { porDiaria: '1', categoria: servico.categoria } : {}),
+                        },
                       })
                     }
                   />
@@ -161,6 +183,28 @@ export default function PerfilEmpresa() {
               ))}
             </View>
           ))}
+
+        {parte === 'produtos' && (
+          <View style={estilos.lista}>
+            <Texto variante="legenda" cor={cores.textoSecundario}>
+              Reserve para retirar na loja{empresa.fazEntrega ? ' ou receber pela entrega da própria loja' : ''}.
+              {empresa.fazEntrega && empresa.regrasEntrega ? ` ${empresa.regrasEntrega}` : ''}
+            </Texto>
+            {produtos.slice(0, 6).map((p) => (
+              <Cartao key={p.id} titulo={p.nome} subtitulo={p.disponivel ? preco(p.preco) : 'Esgotado'}>
+                {p.descricao ? <Texto variante="legenda">{p.descricao}</Texto> : null}
+              </Cartao>
+            ))}
+            <Botao
+              titulo={produtos.length > 6 ? `Ver os ${produtos.length} produtos e reservar` : 'Reservar produtos'}
+              icone="shopping-outline"
+              larguraTotal
+              onPress={() => router.push({ pathname: '/produtos', params: { empresaId: empresa.id!, empresa: nome } })}
+            />
+          </View>
+        )}
+
+        {parte === 'planos' && <PlanosDaEmpresa planos={planos} />}
 
         {parte === 'sobre' && (
           <View style={estilos.lista}>
@@ -201,6 +245,13 @@ export default function PerfilEmpresa() {
                 ) : null}
               </Cartao>
             )}
+            {empresa.pagamentoAntecipado ? (
+              <Alerta
+                tipo="alerta"
+                titulo="Pagamento antecipado"
+                mensagem="Esta empresa pede o pagamento pelo app antes do horário. Você paga em Pagamentos, assim que o pedido for aceito."
+              />
+            ) : null}
             {empresa.politicaCancelamento ? (
               <Alerta tipo="info" titulo="Cancelamento" mensagem={empresa.politicaCancelamento} />
             ) : null}

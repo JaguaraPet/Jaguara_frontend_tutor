@@ -90,6 +90,17 @@ export default function ChatEmpresa() {
     setMensagens((m) => [...m, data]);
   }
 
+  // Encerrar arquiva esta conversa; a próxima mensagem para a empresa abre uma nova.
+  async function encerrar() {
+    if (!conversaId) return;
+    const { error } = await api.POST('/conversas/{conversaId}/encerramento', { params: { path: { conversaId } } });
+    if (error) {
+      setAviso(mensagemDaApi(error));
+      return;
+    }
+    router.back();
+  }
+
   const titulo = empresa ? `Chat com ${empresa}` : 'Chat';
 
   if (estado.tipo === 'carregando') {
@@ -112,6 +123,11 @@ export default function ChatEmpresa() {
     <Tela
       titulo={titulo}
       subtitulo="As respostas da empresa aparecem aqui."
+      acao={
+        mensagens.length > 0
+          ? { rotulo: 'Encerrar conversa', icone: 'chat-remove-outline', aoTocar: () => void encerrar() }
+          : undefined
+      }
       rodape={
         <Compositor
           rotulo="Sua mensagem"
