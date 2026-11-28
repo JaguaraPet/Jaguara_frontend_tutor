@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { router, useIsFocused } from 'expo-router';
 import type { ReactNode } from 'react';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { createContext, useContext, useLayoutEffect, useRef, useState } from 'react';
 import { Animated, Easing, KeyboardAvoidingView, Platform, Pressable, RefreshControl, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { criarEstilos } from '../tema/estilos';
@@ -53,6 +53,16 @@ interface Props {
   /** Avisa a posição da rolagem. */
   aoRolar?: (y: number) => void;
 }
+
+/**
+ * A barra do topo comum às telas de quem está logado (a foto e a pílula com +, Pantera e sino).
+ * O layout raiz fornece; fora dele (testes, telas de entrada) cada tela mostra só o que pediu.
+ */
+export interface BarraDoApp {
+  esquerda: () => ReactNode;
+  direita: (acao?: Props['acao']) => ReactNode;
+}
+export const ContextoBarraDoApp = createContext<BarraDoApp | null>(null);
 
 const podeVoltar = () => typeof router?.canGoBack === 'function' && router.canGoBack();
 /** Na web, recarregar a página apaga o histórico: o voltar sobe pelo endereço (ver destinoDoVoltar). */
@@ -128,6 +138,9 @@ export function Tela({
   const voltar = voltarPedido ?? (!naDock && (podeVoltar() || destinoSemHistorico() !== null));
   const [atualizando, setAtualizando] = useState(false);
   const [rolagem] = useState(() => new Animated.Value(0));
+  // Nas telas de quem está logado (abas e telas com a dock), a barra do topo é a mesma do Início.
+  const barraDoApp = useContext(ContextoBarraDoApp);
+  const comBarraDoApp = !!barraDoApp && (naDock || comDockGlobal);
 
 
   async function atualizar() {
@@ -164,8 +177,9 @@ export function Tela({
       <Icone nome={acao.icone ?? 'plus'} tamanho={22} cor={cores.texto} />
     </Pressable>
   ) : null;
-  const direita = barraFixa ?? pilulaAcao;
-  const comBarra = voltar || !!direita || !!barraEsquerda;
+  const direita = barraFixa ?? (comBarraDoApp ? barraDoApp.direita(acao) : pilulaAcao);
+  const esquerda = barraEsquerda ?? (comBarraDoApp && !voltar ? barraDoApp.esquerda() : undefined);
+  const comBarra = voltar || !!direita || !!esquerda;
   // A barra flutua por cima do conteúdo, que passa por baixo dela ao rolar (como nos apps nativos).
   const vidro = comBarra;
   const [tituloNaBarra, setTituloNaBarra] = useState(false);
@@ -177,8 +191,8 @@ export function Tela({
             pointerEvents="none"
             style={[estilos.fundoBarra, estilos.fundoVidro, { opacity: fundoBarra }]}
           />
-          {barraEsquerda && !voltar ? (
-            barraEsquerda
+          {esquerda && !voltar ? (
+            esquerda
           ) : voltar ? (
             <Pressable
               accessibilityRole="button"
@@ -218,7 +232,8 @@ export function Tela({
           comBarra && estilos.conteudoComVoltar,
           vidro && estilos.conteudoComVidro,
           (naDock || comDockGlobal) && { paddingBottom: ESPACO_DA_DOCK },
-          !!rodape && { paddingBottom: 104 },
+          // Com rodapé fixo (ex.: "Reservar"), o fim da lista fica acima dele e da dock.
+          !!rodape && { paddingBottom: (naDock || comDockGlobal ? ESPACO_DA_DOCK : 0) + 104 },
         ]}
         scrollEventThrottle={16}
         onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: rolagem } } }], {
@@ -285,7 +300,8 @@ export function Tela({
         {children}
       </Animated.ScrollView>
         {vidro && barra}
-        {rodape && <View style={estilos.rodape}>{rodape}</View>}
+        {/* O rodapé fica logo acima da dock, nunca atrás dela. */}
+        {rodape && <View style={[estilos.rodape, (naDock || comDockGlobal) && { bottom: ESPACO_DA_DOCK - espaco.sm }]}>{rodape}</View>}
       </KeyboardAvoidingView>
     </SafeAreaView>
   );

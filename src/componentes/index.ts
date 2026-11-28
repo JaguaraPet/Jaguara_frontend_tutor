@@ -15,7 +15,7 @@ export { Gaveta } from './Gaveta';
 export { Icone } from './Icone';
 export { IconePantera } from './IconePantera';
 export type { NomeIcone } from './Icone';
-export { Opcoes } from './Opcoes';
+export { Opcoes, OpcoesMultiplas } from './Opcoes';
 export { RolagemLateral } from './RolagemLateral';
 export { Texto } from './Texto';
 export { Tela } from './Tela';

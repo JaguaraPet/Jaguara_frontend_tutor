@@ -2,7 +2,8 @@ import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { Redirect, Tabs } from 'expo-router';
 import { useEffect, useState } from 'react';
 import type { ComponentProps } from 'react';
-import { registrarAparelho } from '../../notificacoes/push';
+import { avisar } from '../../componentes';
+import { ouvirAdiamentos, registrarAparelho } from '../../notificacoes/push';
 import { temTermoPendente } from '../../privacidade/termos';
 import { useUsuario } from '../../sessao/useUsuario';
 import { familiaPorPeso } from '../../tema/fontes';
@@ -24,6 +25,14 @@ export default function LayoutAbas() {
   // Com a sessão aberta, registra o aparelho para os lembretes por push (UC-31).
   useEffect(() => {
     if (usuarioId) void registrarAparelho().catch(() => null);
+  }, [usuarioId]);
+
+  // "Lembrar em 15 min" tocado no aviso: adia pela API e confirma num aviso curto.
+  useEffect(() => {
+    if (!usuarioId) return;
+    return ouvirAdiamentos((ok) =>
+      avisar(ok ? 'Combinado: lembro de novo em 15 minutos' : 'Não foi possível adiar o lembrete', ok ? 'sucesso' : 'erro'),
+    );
   }, [usuarioId]);
 
   // CT-46-03: versão nova de termo obrigatório pede aceite antes das demais telas.

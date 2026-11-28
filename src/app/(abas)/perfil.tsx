@@ -34,6 +34,7 @@ const GRUPOS: { titulo: string; itens: Item[] }[] = [
       { titulo: 'Configurações', detalhe: 'Aparência e preferências', icone: 'cog-outline', destino: '/configuracoes' },
       { titulo: 'Notificações', detalhe: 'Avisos e lembretes recebidos', icone: 'bell-outline', destino: '/notificacoes' },
       { titulo: 'Privacidade', detalhe: 'Dados, compartilhamentos e termos', icone: 'shield-lock-outline', destino: '/privacidade' },
+      { titulo: 'Ajuda e suporte', detalhe: 'Fale com a equipe do Jaguara', icone: 'help-circle-outline', destino: '/suporte' },
     ],
   },
 ];

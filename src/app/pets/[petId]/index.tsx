@@ -7,7 +7,7 @@ import { Abas, Alerta, Botao, Cartao, Esqueleto, Icone, PainelDaAba, Tela, Texto
 import type { Aba, NomeIcone } from '../../../componentes';
 import { DesarquivarPet } from '../../../pets/ArquivarPet';
 import { FotoPet } from '../../../pets/FotoPet';
-import { GRAVIDADE, SEXO, TIPO_ALERGIA, dataCurta, proximaDose, textoIdade } from '../../../pets/perfil';
+import { GRAVIDADE, SEXO, TIPO_ALERGIA, dataCurta, proximaDose, textoIdade, vacinasAtrasadas } from '../../../pets/perfil';
 import { cores, coresSuaves, espaco, raio } from '../../../tema/tokens';
 import { criarEstilos } from '../../../tema/estilos';
 
@@ -21,11 +21,16 @@ const hojeIso = () => new Date().toISOString().slice(0, 10);
 /** Seções do pet numa grade de atalhos, separadas em abas para a tela não ficar comprida. */
 const SECOES = [
   { titulo: 'Rotinas', caminho: 'rotinas', grupo: 'dia', icone: 'repeat' },
+  { titulo: 'Passeios', caminho: 'passeio', grupo: 'dia', icone: 'map-marker-path' },
+  { titulo: 'Resumo para a consulta', caminho: 'consulta', grupo: 'saude', icone: 'clipboard-text-outline' },
   { titulo: 'Vacinas', caminho: 'vacinas', grupo: 'saude', icone: 'needle' },
   { titulo: 'Medicamentos', caminho: 'medicamentos', grupo: 'saude', icone: 'pill' },
   { titulo: 'Exames', caminho: 'exames', grupo: 'saude', icone: 'flask-outline' },
   { titulo: 'Alergias e restrições', caminho: 'alergias', grupo: 'saude', icone: 'alert-outline' },
+  { titulo: 'Sintomas', caminho: 'sintomas', grupo: 'saude', icone: 'clipboard-pulse-outline' },
+  { titulo: 'Cio', caminho: 'cio', grupo: 'saude', icone: 'calendar-heart' },
   { titulo: 'Alimentação', caminho: 'alimentacao', grupo: 'dia', icone: 'bowl-mix-outline' },
+  { titulo: 'Peso', caminho: 'peso', grupo: 'dia', icone: 'scale-bathroom' },
   { titulo: 'Linha do tempo', caminho: 'linha-do-tempo', grupo: 'saude', icone: 'timeline-clock-outline' },
   { titulo: 'Álbum', caminho: 'album', grupo: 'dia', icone: 'image-multiple-outline' },
   { titulo: 'Documentos', caminho: 'documentos', grupo: 'saude', icone: 'file-document-outline' },
@@ -36,6 +41,16 @@ const SECOES = [
 ] as const satisfies readonly { titulo: string; caminho: string; grupo: AbaDoPet; icone: NomeIcone }[];
 
 type AbaDoPet = 'resumo' | 'saude' | 'dia' | 'familia';
+
+/** O que o pet sitter abre: rotinas e remédios sempre; o resto conforme o que a família liberou. */
+function podeOSitter(caminho: string, escopos: string[]): boolean {
+  if (caminho === 'rotinas' || caminho === 'medicamentos' || caminho === 'passeio') return true;
+  if (caminho === 'alimentacao') return escopos.includes('ALIMENTACAO');
+  if (caminho === 'peso') return escopos.includes('PESO');
+  if (caminho === 'vacinas' || caminho === 'exames' || caminho === 'alergias') return escopos.includes('SAUDE');
+  if (caminho === 'documentos') return escopos.includes('DOCUMENTOS');
+  return false;
+}
 const ABAS: Aba<AbaDoPet>[] = [
   { chave: 'resumo', rotulo: 'Resumo' },
   { chave: 'saude', rotulo: 'Saúde' },
@@ -94,6 +109,7 @@ export default function PerfilPet() {
 
   const graves = alergias.filter((a) => a.destaque);
   const proxima = proximaDose(vacinas, hoje);
+  const atrasadas = new Set(vacinasAtrasadas(vacinas, hoje).map((v) => v.id));
   const dados: [string, string | undefined][] = [
     ['Espécie', pet.especie],
     ['Raça', pet.raca],
@@ -120,10 +136,10 @@ export default function PerfilPet() {
         }}
       />
       {erroFoto && <Alerta tipo="erro" titulo="Foto não enviada" mensagem={erroFoto} />}
-      {pet.status !== 'ATIVO' && (
+      {pet.status === 'ARQUIVADO' && (
         <Alerta
           tipo="info"
-          titulo={pet.status === 'FALECIDO' ? 'Em memória' : 'Pet arquivado'}
+          titulo="Pet arquivado"
           mensagem="O histórico continua disponível para consulta."
         />
       )}
@@ -140,10 +156,19 @@ export default function PerfilPet() {
         </View>
       ))}
 
-      <Abas abas={ABAS} ativa={aba} aoMudar={setAba} rotulo="Partes do perfil" />
+      {/* Pet sitter no período: um aviso no lugar das abas e só as seções que ele pode usar. */}
+      {pet.cuidado ? (
+        <Alerta
+          tipo="info"
+          titulo={`Você cuida de ${pet.nome} até ${pet.cuidado.fim.slice(8, 10)}/${pet.cuidado.fim.slice(5, 7)}`}
+          mensagem="Marque as rotinas e os remédios; a família vê o que você fizer."
+        />
+      ) : (
+        <Abas abas={ABAS} ativa={aba} aoMudar={setAba} rotulo="Partes do perfil" />
+      )}
 
       <PainelDaAba chave={aba}>
-        {aba === 'resumo' ? (
+        {aba === 'resumo' && !pet.cuidado ? (
           <>
             <Cartao titulo="Dados">
               {dados
@@ -185,18 +210,28 @@ export default function PerfilPet() {
                   .map((v) => (
                     <Texto key={v.id}>
                       {v.nomeVacina} · {dataCurta(v.dataAplicacao)}
+                      {atrasadas.has(v.id) && v.dataProximaDose ? (
+                        <Texto cor={cores.erro} negrito>
+                          {' '}· atrasada desde {dataCurta(v.dataProximaDose)}
+                        </Texto>
+                      ) : null}
                     </Texto>
                   ))
               )}
             </Cartao>
 
-            {pet.status === 'ATIVO' && (
+            {pet.status === 'ATIVO' && !pet.cuidado && (
               <Botao titulo="Editar dados" larguraTotal onPress={() => router.push(`/pets/${pet.id}/editar`)} />
             )}
           </>
         ) : (
           <View style={estilos.grade}>
-            {SECOES.filter((s) => s.grupo === aba).map((secao) => (
+            {/* O cio só aparece para fêmeas não castradas. */}
+            {SECOES.filter(
+              (s) =>
+                (pet.cuidado ? podeOSitter(s.caminho, pet.cuidado.escopos) : s.grupo === aba) &&
+                (s.caminho !== 'cio' || (pet.sexo === 'FEMEA' && !pet.castrado)),
+            ).map((secao) => (
               <Pressable
                 key={secao.caminho}
                 accessibilityRole="button"

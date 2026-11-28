@@ -149,14 +149,14 @@ export default function Medicamentos() {
                 aoMudar={mudar('intervalo')}
               />
               {erros.intervalo && <Texto cor={cores.erro}>{erros.intervalo}</Texto>}
-              <Campo
+              <Campo seletor="data"
                 rotulo="Início (DD/MM/AAAA)"
                 keyboardType="number-pad"
                 value={v.inicio}
                 onChangeText={(t) => mudar('inicio')(mascararData(t))}
                 erro={erros.inicio}
               />
-              <Campo
+              <Campo seletor="data"
                 rotulo="Fim (opcional)"
                 keyboardType="number-pad"
                 ajuda="Sem fim, os lembretes cobrem os próximos 30 dias."
@@ -164,7 +164,7 @@ export default function Medicamentos() {
                 onChangeText={(t) => mudar('fim')(mascararData(t))}
                 erro={erros.fim}
               />
-              <Campo
+              <Campo seletor="hora"
                 rotulo="Primeira dose (HH:MM)"
                 keyboardType="number-pad"
                 value={v.primeiraDose}

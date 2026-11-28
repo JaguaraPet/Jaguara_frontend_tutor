@@ -22,6 +22,7 @@ const resposta = (data: unknown, status = 200) =>
 const aceita: components['schemas']['DetalheSolicitacao'] = {
   id: 's1',
   status: 'ACEITA',
+  adicionais: [],
   dataHoraDesejada: '2099-11-28T13:00:00Z',
   servico: { id: 'sv', nome: 'Banho', preco: 60, duracaoMinutos: 60 },
   empresa: { id: 'e1', nome: 'Patas' },

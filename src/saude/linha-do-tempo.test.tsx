@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react-native';
+import { router } from 'expo-router';
 import { api } from '../api/cliente';
 import LinhaDoTempo from '../app/pets/[petId]/linha-do-tempo';
 
@@ -37,6 +38,32 @@ describe('UC-35 · Linha do tempo no app', () => {
     await fireEvent.press(screen.getByRole('radio', { name: 'Vacina' }));
     expect(screen.queryByText('Banho em Patas')).toBeNull();
     expect(screen.getByText('Vacina V10')).toBeOnTheScreen();
+  });
+
+  it('deve mostrar o valor do atendimento e abrir o que foi feito, com o pagamento do que falta', async () => {
+    jest.spyOn(api, 'GET').mockImplementation(() =>
+      resposta([
+        {
+          tipo: 'ATENDIMENTO',
+          titulo: 'Consulta em Vida Animal',
+          data: '2026-05-05T15:00:00Z',
+          referenciaId: 'a1',
+          valor: 180,
+          pago: 140,
+          agendamentoId: 'ag1',
+          detalhe: 'Exame clínico e vacina V10.',
+        },
+      ]) as never,
+    );
+    await render(<LinhaDoTempo />);
+    expect(await screen.findByText('R$ 180,00 · falta R$ 40,00')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: /Consulta em Vida Animal/ }));
+    expect(screen.getByText('Exame clínico e vacina V10.')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByText('Pagar R$ 40,00'));
+    expect(router.push).toHaveBeenCalledWith({
+      pathname: '/pagar/[agendamentoId]',
+      params: { agendamentoId: 'ag1', servico: 'Consulta em Vida Animal', valor: '40', tipo: 'atendimento' },
+    });
   });
 
   it('CT-35-02: deve avisar quando a linha do tempo não pode ser aberta', async () => {

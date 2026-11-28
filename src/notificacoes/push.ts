@@ -1,13 +1,17 @@
 import Constants from 'expo-constants';
 import * as Device from 'expo-device';
 import {
+  addNotificationResponseReceivedListener,
   AndroidImportance,
   getExpoPushTokenAsync,
+  getLastNotificationResponse,
   getPermissionsAsync,
   requestPermissionsAsync,
+  setNotificationCategoryAsync,
   setNotificationChannelAsync,
   setNotificationHandler,
 } from 'expo-notifications';
+import type { NotificationResponse } from 'expo-notifications';
 import { Platform } from 'react-native';
 import { api } from '../api/cliente';
 
@@ -46,6 +50,10 @@ export async function registrarAparelho(): Promise<string | null> {
   const projectId = idDoProjeto();
   if (!Device.isDevice || !projectId) return null;
   prepararHandler();
+  // Botão "Lembrar em 15 min" nos lembretes (a API manda categoryId "lembrete").
+  await setNotificationCategoryAsync(CATEGORIA_LEMBRETE, [
+    { identifier: ACAO_ADIAR, buttonTitle: 'Lembrar em 15 min', options: { opensAppToForeground: true } },
+  ]).catch(() => null);
   if (Platform.OS === 'android') {
     await setNotificationChannelAsync('lembretes', {
       name: 'Lembretes do pet',
@@ -62,6 +70,53 @@ export async function registrarAparelho(): Promise<string | null> {
   if (error) return null;
   tokenAtual = token;
   return token;
+}
+
+export const CATEGORIA_LEMBRETE = 'lembrete';
+export const ACAO_ADIAR = 'ADIAR_15';
+
+/** "Lembrar daqui a X min": o aviso recebido volta mais tarde, pelo mesmo canal. */
+export async function adiarAviso(notificacaoId: string, minutos: number): Promise<boolean> {
+  const { error } = await api.POST('/notificacoes/{notificacaoId}/adiamento', {
+    params: { path: { notificacaoId } },
+    body: { minutos },
+  });
+  return !error;
+}
+
+/** Respostas já tratadas, para o mesmo toque não adiar duas vezes (ao abrir o app de novo). */
+const tratadas = new Set<string>();
+
+async function tratarResposta(r: NotificationResponse | null, aoAdiar?: (ok: boolean) => void) {
+  if (!r || r.actionIdentifier !== ACAO_ADIAR) return;
+  const id = (r.notification.request.content.data as { notificacaoId?: string } | undefined)?.notificacaoId;
+  const chave = `${r.notification.request.identifier}:${r.actionIdentifier}`;
+  if (!id || tratadas.has(chave)) return;
+  tratadas.add(chave);
+  const ok = await adiarAviso(id, 15);
+  aoAdiar?.(ok);
+}
+
+/**
+ * Ouve o toque em "Lembrar em 15 min" do push, com o app aberto ou abrindo por ele. Devolve a
+ * função que para de ouvir.
+ */
+export function ouvirAdiamentos(aoAdiar?: (ok: boolean) => void): () => void {
+  // App aberto pelo próprio botão: a resposta já chegou antes de ouvir.
+  let ultima: NotificationResponse | null = null;
+  try {
+    ultima = getLastNotificationResponse();
+  } catch {
+    ultima = null;
+  }
+  void tratarResposta(ultima, aoAdiar).catch(() => null);
+  try {
+    const inscricao = addNotificationResponseReceivedListener((r) => void tratarResposta(r, aoAdiar).catch(() => null));
+    return () => inscricao?.remove?.();
+  } catch {
+    // Sem o módulo de notificações (web ou testes): nada para ouvir.
+    return () => undefined;
+  }
 }
 
 /** Tira o aparelho da conta antes de sair, para o push não chegar a quem saiu. */

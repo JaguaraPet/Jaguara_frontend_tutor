@@ -3,7 +3,11 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react-nativ
 import { api } from '../api/cliente';
 import Pagamentos from '../app/pagamentos';
 
-jest.mock('expo-router', () => ({ router: { push: jest.fn(), replace: jest.fn(), back: jest.fn() } }));
+const parametros: { parte?: string } = { parte: 'pagos' };
+jest.mock('expo-router', () => ({
+  router: { push: jest.fn(), replace: jest.fn(), back: jest.fn() },
+  useLocalSearchParams: () => parametros,
+}));
 
 type Qualquer = Awaited<ReturnType<typeof api.GET>>;
 const resposta = (data: unknown, status = 200) =>
@@ -33,8 +37,8 @@ describe('UC-45 · Pagamentos no app', () => {
   });
 
   it('CT-45-01: deve listar e filtrar os pagamentos', async () => {
-    const get = jest.spyOn(api, 'GET').mockImplementation(((_c: string, o: { params: { query: { status?: string } } }) =>
-      resposta(o.params.query.status === 'RECUSADO' ? [] : [pago])) as never);
+    const get = jest.spyOn(api, 'GET').mockImplementation(((c: string, o?: { params: { query: { status?: string } } }) =>
+      c !== '/pagamentos' ? resposta([]) : resposta(o?.params.query.status === 'RECUSADO' ? [] : [pago])) as never);
     await render(<Pagamentos />);
     expect(await screen.findByText('Banho · Thor')).toBeOnTheScreen();
     expect(screen.getByText('R$ 60,00')).toBeOnTheScreen();
@@ -48,7 +52,7 @@ describe('UC-45 · Pagamentos no app', () => {
 
   it('deve pedir o reembolso com motivo', async () => {
     let lista = [pago];
-    jest.spyOn(api, 'GET').mockImplementation(() => resposta(lista) as never);
+    jest.spyOn(api, 'GET').mockImplementation(((c: string) => (c === '/pagamentos' ? resposta(lista) : resposta([]))) as never);
     const post = jest.spyOn(api, 'POST').mockImplementation(() => {
       lista = [{ ...pago, podeReembolsar: false, reembolso: { status: 'EM_ANALISE', motivo: 'x', dataSolicitacao: '' } } as typeof pago];
       return resposta(lista[0], 201) as never;
@@ -69,7 +73,7 @@ describe('UC-45 · Pagamentos no app', () => {
   });
 
   it('CT-45-02: deve mostrar a recusa do reembolso', async () => {
-    jest.spyOn(api, 'GET').mockImplementation(() => resposta([pago]) as never);
+    jest.spyOn(api, 'GET').mockImplementation(((c: string) => (c === '/pagamentos' ? resposta([pago]) : resposta([]))) as never);
     jest
       .spyOn(api, 'POST')
       .mockImplementation(() => resposta({ title: 'Só dá para pedir reembolso de pagamento confirmado.' }, 409) as never);
@@ -78,5 +82,41 @@ describe('UC-45 · Pagamentos no app', () => {
     await fireEvent.changeText(screen.getByLabelText('Motivo do reembolso'), 'Quero o dinheiro de volta');
     await fireEvent.press(screen.getByRole('button', { name: 'Enviar pedido' }));
     expect(await screen.findByText('Só dá para pedir reembolso de pagamento confirmado.')).toBeOnTheScreen();
+  });
+});
+
+describe('Contas a pagar no app', () => {
+  afterEach(async () => {
+    await cleanup();
+    jest.restoreAllMocks();
+    parametros.parte = 'pagos';
+  });
+
+  it('deve mostrar o que falta pagar (inclusive adicionais) e abrir o pagamento da conta', async () => {
+    parametros.parte = 'apagar';
+    const { router } = jest.requireMock<{ router: { push: jest.Mock } }>('expo-router');
+    const conta = {
+      tipo: 'ATENDIMENTO',
+      id: 'ag1',
+      descricao: 'Consulta clínica',
+      empresa: 'Vida Animal',
+      empresaId: 'e1',
+      pet: 'Bento',
+      data: '2026-11-24T13:00:00Z',
+      total: 230,
+      pago: 180,
+      saldo: 50,
+      situacao: 'PARCIAL',
+      pagavelNoApp: true,
+    };
+    jest.spyOn(api, 'GET').mockImplementation(((c: string) => resposta(c === '/contas' ? [conta] : [])) as never);
+    await render(<Pagamentos />);
+    expect(await screen.findByText('Consulta clínica · Bento')).toBeOnTheScreen();
+    expect(screen.getByText('Falta parte (pago R$ 180,00)')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Pagar R$ 50,00 de Consulta clínica' }));
+    expect(router.push).toHaveBeenCalledWith({
+      pathname: '/pagar/[agendamentoId]',
+      params: { agendamentoId: 'ag1', tipo: 'atendimento', servico: 'Consulta clínica', valor: '50' },
+    });
   });
 });

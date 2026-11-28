@@ -26,7 +26,7 @@ describe('UC-31 · Notificações no app', () => {
             { id: 'n1', titulo: 'Hora do remédio de Thor', mensagem: 'Vermífugo', status: 'AGENDADA', dataProgramada: '2026-11-25T22:30:00Z' },
             { id: 'n2', titulo: 'Vacina de Thor', mensagem: 'V10 amanhã', status: 'ENVIADA', dataEnvio: '2026-11-24T12:00:00Z' },
           ])
-        : resposta([{ tipoEvento: 'MEDICAMENTO', canal: 'PUSH', antecedenciaMinutos: 0, ativa: true }])) as never);
+        : resposta([{ tipoEvento: 'MEDICAMENTO', canais: ['PUSH'], antecedencias: [0], ativa: true }])) as never);
   }
 
   it('deve mostrar os lembretes programados e os recebidos', async () => {
@@ -36,26 +36,65 @@ describe('UC-31 · Notificações no app', () => {
     expect(screen.getByText('Vacina de Thor')).toBeOnTheScreen();
   });
 
-  it('CT-31-01: deve configurar 30 minutos de antecedência para medicamentos', async () => {
+  it('CT-31-01: deve avisar 30 minutos antes e também na hora, no celular e por e-mail', async () => {
     api_();
     const put = jest.spyOn(api, 'PUT').mockImplementation(() => resposta({}) as never);
     await render(<Notificacoes />);
     await fireEvent.press(await screen.findByRole('radio', { name: 'Preferências' }));
-    await fireEvent.press(screen.getByRole('radio', { name: '30 min antes' }));
-    expect(put).toHaveBeenCalledWith('/notificacoes/configuracoes/{tipoEvento}', {
+    await fireEvent.press(screen.getByRole('checkbox', { name: '30 min antes' }));
+    expect(put).toHaveBeenLastCalledWith('/notificacoes/configuracoes/{tipoEvento}', {
       params: { path: { tipoEvento: 'MEDICAMENTO' } },
-      body: { canal: 'PUSH', antecedenciaMinutos: 30, ativa: true },
+      body: { canais: ['PUSH'], antecedencias: [30, 0], ativa: true },
     });
-    expect(await screen.findByText('Medicamento: preferência salva')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('checkbox', { name: 'Por e-mail' }));
+    expect(put).toHaveBeenLastCalledWith('/notificacoes/configuracoes/{tipoEvento}', {
+      params: { path: { tipoEvento: 'MEDICAMENTO' } },
+      body: { canais: ['PUSH', 'EMAIL'], antecedencias: [30, 0], ativa: true },
+    });
+    expect(screen.getByRole('checkbox', { name: 'No celular' })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'Por e-mail' })).toBeChecked();
   });
 
-  it('deve voltar a preferência quando a API recusa', async () => {
+  it('deve aceitar um tempo próprio e não deixar sem nenhum jeito de receber', async () => {
     api_();
-    jest.spyOn(api, 'PUT').mockImplementation(() => resposta({ title: 'Não foi possível salvar' }, 503) as never);
+    const put = jest.spyOn(api, 'PUT').mockImplementation(() => resposta({}) as never);
     await render(<Notificacoes />);
     await fireEvent.press(await screen.findByRole('radio', { name: 'Preferências' }));
-    await fireEvent.press(screen.getByRole('radio', { name: 'Por e-mail' }));
-    expect(await screen.findByText('Preferência não salva')).toBeOnTheScreen();
-    expect(screen.getByRole('radio', { name: 'No celular' })).toBeChecked();
+    await fireEvent.press(screen.getByText('Outro tempo'));
+    await fireEvent.changeText(screen.getByLabelText('Quanto antes'), '45');
+    await fireEvent.press(screen.getByText('Adicionar aviso'));
+    expect(put).toHaveBeenLastCalledWith('/notificacoes/configuracoes/{tipoEvento}', {
+      params: { path: { tipoEvento: 'MEDICAMENTO' } },
+      body: { canais: ['PUSH'], antecedencias: [45, 0], ativa: true },
+    });
+    expect(screen.getByRole('checkbox', { name: '45 min antes' })).toBeChecked();
+    put.mockClear();
+    await fireEvent.press(screen.getByRole('checkbox', { name: 'No celular' }));
+    expect(put).not.toHaveBeenCalled();
+  });
+
+  it('deve voltar a preferência quando a API recusa e desligar sem o botão de alavanca', async () => {
+    api_();
+    const put = jest.spyOn(api, 'PUT').mockImplementation(() => resposta({ title: 'Não foi possível salvar' }, 503) as never);
+    await render(<Notificacoes />);
+    await fireEvent.press(await screen.findByRole('radio', { name: 'Preferências' }));
+    await fireEvent.press(screen.getByRole('checkbox', { name: 'Por e-mail' }));
+    expect(await screen.findByRole('checkbox', { name: 'Por e-mail' })).not.toBeChecked();
+    await fireEvent.press(screen.getByRole('radio', { name: 'Não avisar' }));
+    expect(put).toHaveBeenLastCalledWith('/notificacoes/configuracoes/{tipoEvento}', {
+      params: { path: { tipoEvento: 'MEDICAMENTO' } },
+      body: { canais: ['PUSH'], antecedencias: [0], ativa: false },
+    });
+  });
+
+  it('deve adiar um aviso recebido para daqui a 15 minutos', async () => {
+    api_();
+    const post = jest.spyOn(api, 'POST').mockImplementation(() => resposta({ id: 'n3', status: 'AGENDADA' }, 201) as never);
+    await render(<Notificacoes />);
+    await fireEvent.press(await screen.findByText('Em 15 min'));
+    expect(post).toHaveBeenCalledWith('/notificacoes/{notificacaoId}/adiamento', {
+      params: { path: { notificacaoId: 'n2' } },
+      body: { minutos: 15 },
+    });
   });
 });

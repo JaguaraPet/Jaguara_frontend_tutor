@@ -10,6 +10,15 @@ jest.mock('expo-router', () => ({
   useLocalSearchParams: () => ({ petId: 'p1' }),
 }));
 
+const mockDisponivel = jest.fn(async () => false);
+const mockCompartilharArquivo = jest.fn(async (..._a: unknown[]) => undefined);
+const mockCapturar = jest.fn(async (..._a: unknown[]) => 'file:///historia.png');
+jest.mock('expo-sharing', () => ({
+  isAvailableAsync: () => mockDisponivel(),
+  shareAsync: (...a: unknown[]) => mockCompartilharArquivo(...a),
+}));
+jest.mock('react-native-view-shot', () => ({ captureRef: (...a: unknown[]) => mockCapturar(...a) }));
+
 type Qualquer = Awaited<ReturnType<typeof api.POST>>;
 const resposta = (data: unknown, status = 200) =>
   Promise.resolve({
@@ -33,11 +42,24 @@ describe('Álbum e comemorações no app', () => {
     ).toBe('Há 1 ano vocês cuidam de Mel por aqui.');
   });
 
-  it('deve compartilhar o aniversário', async () => {
+  it('deve compartilhar o aniversário em texto quando não dá para mandar imagem', async () => {
+    mockDisponivel.mockResolvedValueOnce(false);
     const compartilhar = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction' } as never);
     await render(<Comemoracoes celebracoes={[{ petId: 'p1', petNome: 'Thor', tipo: 'ANIVERSARIO', anos: 5 }]} />);
-    await fireEvent.press(screen.getByText('Compartilhar'));
+    await fireEvent.press(screen.getByText('Compartilhar nos stories'));
     expect(compartilhar).toHaveBeenCalledWith({ message: expect.stringContaining('Hoje Thor faz 5 anos') });
+  });
+
+  it('deve gerar a imagem vertical dos stories e abrir o compartilhamento com ela', async () => {
+    mockDisponivel.mockResolvedValueOnce(true);
+    await render(<Comemoracoes celebracoes={[{ petId: 'p1', petNome: 'Thor', tipo: 'ANIVERSARIO', anos: 5 }]} />);
+    await fireEvent.press(screen.getByText('Compartilhar nos stories'));
+    // A imagem é desenhada fora da tela e fotografada depois de montar.
+    const desenho = screen.getByTestId('imagem-dos-stories', { includeHiddenElements: true });
+    await fireEvent(desenho, 'layout', { nativeEvent: { layout: { width: 360, height: 640 } } });
+    await new Promise((r) => setTimeout(r, 400));
+    expect(mockCapturar).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ width: 1080, height: 1920 }));
+    expect(mockCompartilharArquivo).toHaveBeenCalledWith('file:///historia.png', expect.objectContaining({ mimeType: 'image/png' }));
   });
 
   it('deve enviar a foto ao álbum com a legenda', async () => {

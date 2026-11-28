@@ -1,15 +1,17 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Animated, PanResponder, Pressable, View } from 'react-native';
+import { RespostaRemarcacao } from '../../agendamento/RespostaRemarcacao';
 import { api } from '../../api/cliente';
-import { destinoDaPantera, usePlanoPantera } from '../../assistente/usePlanoPantera';
 import { AvaliarAtendimentos } from '../../avaliacao/AvaliarAtendimentos';
 import { Comemoracoes } from '../../pets/Comemoracoes';
+import { ConvitesDeCuidado } from '../../pets/ConvitesDeCuidado';
 import { EscolhaDePet } from '../../pets/EscolhaDePet';
-import { LembretesDeServico, QuemCuidaHoje } from '../../pets/QuemCuidaHoje';
+import { LembretesDeServico, QuemCuidaHoje, QuemFazATarefa } from '../../pets/QuemCuidaHoje';
+import { AvatarDaConta, PilulaGlobal } from '../../sessao/BarraGlobal';
 import type { components } from '../../api/esquema';
-import { Abas, Alerta, AnelProgresso, avisar, Botao, Cartao, Esqueleto, Gaveta, Icone, IconePantera, PainelDaAba, Tela, Texto } from '../../componentes';
-import type { Aba, NomeIcone } from '../../componentes';
+import { Abas, Alerta, AnelProgresso, avisar, Botao, Cartao, Esqueleto, Icone, PainelDaAba, Tela, Texto } from '../../componentes';
+import type { Aba } from '../../componentes';
 import { cores, espaco } from '../../tema/tokens';
 import { criarEstilos } from '../../tema/estilos';
 
@@ -49,16 +51,8 @@ function saudacao(): string {
   return 'Boa noite!';
 }
 
-const ATALHOS = [
-  { rotulo: 'Nova rotina', destino: 'rotinas', icone: 'repeat' },
-  { rotulo: 'Refeição', destino: 'alimentacao', icone: 'bowl-mix-outline' },
-  { rotulo: 'Remédio', destino: 'medicamentos', icone: 'pill' },
-  { rotulo: 'Vacina', destino: 'vacinas', icone: 'needle' },
-  { rotulo: 'Despesa', destino: 'despesas', icone: 'receipt-text-outline' },
-] as const satisfies readonly { rotulo: string; destino: string; icone: NomeIcone }[];
-
 /** Um item do dia: remédio ("Dei") ou rotina ("Feito"), com quem já fez. */
-function LinhaDoDia({ item, aoMudar }: { item: Item; aoMudar: () => void }) {
+function LinhaDoDia({ item, pet, aoMudar }: { item: Item; pet: Hoje['pets'][number]; aoMudar: () => void }) {
   const [enviando, setEnviando] = useState(false);
   const remedio = item.tipo === 'REMEDIO';
   // Arrastar a linha para a direita marca como feito (ou desfaz), como nos apps de tarefa.
@@ -75,7 +69,14 @@ function LinhaDoDia({ item, aoMudar }: { item: Item; aoMudar: () => void }) {
       onPanResponderTerminate: () => Animated.spring(deslize, { toValue: 0, useNativeDriver: true }).start(),
   });
 
+  /** Rotina de pesagem: em vez de "Feito", abre o registro de peso, que marca a rotina ao salvar. */
+  const pesar = item.acao === 'PESAR' && !item.feito;
+
   async function alternar() {
+    if (pesar) {
+      router.push({ pathname: '/pets/[petId]/peso', params: { petId: pet.id, rotina: item.id, horario: item.horario ?? '' } });
+      return;
+    }
     setEnviando(true);
     if (remedio && item.previstaPara) {
       const caminho = { params: { path: { tratamentoId: item.id } } };
@@ -118,7 +119,7 @@ function LinhaDoDia({ item, aoMudar }: { item: Item; aoMudar: () => void }) {
       >
         <Icone nome={item.feito ? 'undo' : 'check'} tamanho={20} cor={cores.sobreCor} />
         <Texto negrito cor={cores.sobreCor}>
-          {item.feito ? 'Desfazer' : remedio ? 'Dei' : 'Feito'}
+          {item.feito ? 'Desfazer' : pesar ? 'Pesar' : remedio ? 'Dei' : 'Feito'}
         </Texto>
       </Animated.View>
     <Animated.View
@@ -129,7 +130,16 @@ function LinhaDoDia({ item, aoMudar }: { item: Item; aoMudar: () => void }) {
       <View style={estilos.linhaCorpo}>
         <View style={estilos.comIcone}>
           {remedio && <Icone nome="pill" tamanho={16} cor={cores.secundaria} />}
-          <Texto style={item.feito ? estilos.tituloFeito : undefined}>{item.titulo}</Texto>
+          <Texto style={[estilos.tituloLinha, item.feito && estilos.tituloFeito]}>{item.titulo}</Texto>
+          {!item.feito && !pet.cuidandoAte && (
+            <QuemFazATarefa
+              pet={pet}
+              chave={item.chave}
+              titulo={item.horario ? `${item.titulo} das ${item.horario}` : item.titulo}
+              responsavel={item.responsavel}
+              aoMudar={aoMudar}
+            />
+          )}
         </View>
         {item.detalhe ? (
           <Texto variante="legenda" cor={cores.textoSecundario}>
@@ -149,7 +159,7 @@ function LinhaDoDia({ item, aoMudar }: { item: Item; aoMudar: () => void }) {
       </View>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={item.feito ? `Desfazer ${item.titulo}` : `${remedio ? 'Dei' : 'Feito'}: ${item.titulo}`}
+        accessibilityLabel={item.feito ? `Desfazer ${item.titulo}` : `${pesar ? 'Pesar' : remedio ? 'Dei' : 'Feito'}: ${item.titulo}`}
         onPress={() => void alternar()}
         disabled={enviando}
         style={({ pressed }) => [estilos.marcar, item.feito && estilos.marcarFeito, pressed && { opacity: 0.7 }]}
@@ -161,7 +171,7 @@ function LinhaDoDia({ item, aoMudar }: { item: Item; aoMudar: () => void }) {
             <Icone nome="check" tamanho={20} cor={cores.sobreCor} />
           </Animated.View>
         ) : (
-          <Texto style={estilos.marcarTexto}>{remedio ? 'Dei' : 'Feito'}</Texto>
+          <Texto style={estilos.marcarTexto}>{pesar ? 'Pesar' : remedio ? 'Dei' : 'Feito'}</Texto>
         )}
       </Pressable>
     </Animated.View>
@@ -178,22 +188,7 @@ export default function Inicio() {
   const [hoje, setHoje] = useState<Hoje | null>(null);
   const [petId, setPetId] = useState<string>('');
   const [versao, setVersao] = useState(0);
-  const [mais, setMais] = useState(false);
-  const temPantera = usePlanoPantera();
-  const [nomeConta, setNomeConta] = useState('');
 
-  useEffect(() => {
-    let ativo = true;
-    void api
-      .GET('/conta')
-      .then(({ data }) => {
-        if (ativo && data?.nome) setNomeConta(data.nome);
-      })
-      .catch(() => undefined);
-    return () => {
-      ativo = false;
-    };
-  }, []);
   const [aba, setAba] = useState<AbaDoInicio>('rotina');
   const recarregar = () => setVersao((v) => v + 1);
 
@@ -220,6 +215,7 @@ export default function Inicio() {
   if (hoje.pets.length === 0) {
     return (
       <Tela aoAtualizar={() => setVersao((v) => v + 1)} titulo={saudacao()} subtitulo="Vamos começar pelo seu pet.">
+        <ConvitesDeCuidado versao={versao} aoResponder={recarregar} />
         <Cartao titulo="Cadastre seu primeiro pet" subtitulo="Com ele, o app monta o dia: remédios, rotinas, vacinas e consultas.">
           <Botao titulo="Cadastrar pet" larguraTotal onPress={() => router.push('/pets/novo')} />
         </Cartao>
@@ -234,6 +230,7 @@ export default function Inicio() {
   const vacinas = hoje.vacinas.filter((v) => !petId || v.petId === petId);
   const pendentes = selecionados.flatMap((p) => p.itens).filter((i) => !i.feito).length;
   const petDoAtalho = petId || hoje.pets[0].id;
+  const petsDoMais = hoje.pets.map((p) => ({ valor: p.id, rotulo: p.nome }));
 
   async function confirmar(id: string) {
     await api.POST('/agendamentos/{agendamentoId}/confirmacao', { params: { path: { agendamentoId: id } } });
@@ -244,7 +241,7 @@ export default function Inicio() {
   const vacinasAtrasadas = vacinas.filter((v) => v.atrasada).length;
   const abas: Aba<AbaDoInicio>[] = [
     { chave: 'rotina', rotulo: 'Rotina', contador: pendentes },
-    { chave: 'agenda', rotulo: 'Agenda', contador: agendamentos.filter((a) => !a.confirmado).length },
+    { chave: 'agenda', rotulo: 'Agenda', contador: agendamentos.filter((a) => !a.confirmado || a.remarcadoDe).length },
     { chave: 'vacinas', rotulo: 'Vacinas', contador: vacinasAtrasadas },
   ];
 
@@ -256,54 +253,12 @@ export default function Inicio() {
         sobretitulo={dataDeHoje()}
         titulo={saudacao()}
         subtitulo={pendentes === 0 ? 'Tudo feito por hoje.' : `${pendentes} ${pendentes === 1 ? 'coisa' : 'coisas'} para hoje.`}
-        barraEsquerda={
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={nomeConta ? `Perfil de ${nomeConta}` : 'Perfil'}
-            onPress={() => router.push('/perfil')}
-            style={({ pressed }) => [estilos.avatar, pressed && { transform: [{ scale: 0.95 }] }]}
-          >
-            <Texto negrito cor={cores.secundaria} style={estilos.avatarLetra}>
-              {(nomeConta.trim().charAt(0) || '?').toUpperCase()}
-            </Texto>
-          </Pressable>
-        }
-        barraFixa={
-          <View style={estilos.pilula}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={mais ? 'Fechar atalhos' : 'Ações principais'}
-              accessibilityState={{ expanded: mais }}
-              onPress={() => setMais((m) => !m)}
-              hitSlop={4}
-              style={({ pressed }) => [estilos.pilulaBotao, pressed && { backgroundColor: cores.superficie }]}
-            >
-              <Icone nome="plus" tamanho={26} cor={cores.texto} />
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={
-                temPantera === false ? 'Pantera, a assistente com IA: conhecer o plano' : 'Pantera, a assistente com IA'
-              }
-              onPress={() => router.push(destinoDaPantera(temPantera))}
-              hitSlop={4}
-              style={({ pressed }) => [estilos.pilulaBotao, estilos.pilulaPantera, pressed && { backgroundColor: cores.superficie }]}
-            >
-              <IconePantera tamanho={22} cor={cores.texto} />
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Notificações"
-              onPress={() => router.push('/notificacoes')}
-              hitSlop={4}
-              style={({ pressed }) => [estilos.pilulaBotao, pressed && { backgroundColor: cores.superficie }]}
-            >
-              <Icone nome="bell-outline" tamanho={24} cor={cores.texto} />
-            </Pressable>
-          </View>
-        }
+        barraEsquerda={<AvatarDaConta />}
+        barraFixa={<PilulaGlobal petId={petDoAtalho} pets={petsDoMais} />}
       >
         {hoje.pets.length > 1 && <EscolhaDePet pets={hoje.pets} petId={petId} aoMudar={setPetId} />}
+
+        <ConvitesDeCuidado versao={versao} aoResponder={recarregar} />
 
         <Comemoracoes
           celebracoes={(hoje.celebracoes ?? []).filter((c) => !petId || c.petId === petId)}
@@ -317,9 +272,15 @@ export default function Inicio() {
             selecionados.map((p) => (
               <Cartao key={p.id}>
                 <View style={estilos.cabecalhoPet}>
-                  <Texto variante="titulo2" style={estilos.nomePet}>
-                    {p.nome}
-                  </Texto>
+                  <View style={estilos.nomePet}>
+                    <Texto variante="titulo2">{p.nome}</Texto>
+                    {/* Pet de outra família que a pessoa cuida como pet sitter. */}
+                    {p.cuidandoAte && (
+                      <Texto variante="legenda" negrito cor={cores.secundaria}>
+                        Cuidando até {p.cuidandoAte.slice(8, 10)}/{p.cuidandoAte.slice(5, 7)}
+                      </Texto>
+                    )}
+                  </View>
                   {p.itens.length > 0 && (
                     <AnelProgresso
                       feitos={p.itens.filter((i) => i.feito).length}
@@ -328,20 +289,20 @@ export default function Inicio() {
                     />
                   )}
                 </View>
-                <QuemCuidaHoje pet={p} aoMudar={recarregar} />
+                {!p.cuidandoAte && <QuemCuidaHoje pet={p} aoMudar={recarregar} />}
                 {p.itens.length === 0 ? (
                   <View style={estilos.vazio}>
                     <Texto cor={cores.textoSecundario}>Nada marcado para hoje.</Texto>
-                    <Botao
+                    {!p.cuidandoAte && <Botao
                       titulo="Criar uma rotina"
                       variante="texto"
                       icone="plus"
                       onPress={() => router.push({ pathname: '/pets/[petId]/rotinas', params: { petId: p.id } })}
-                    />
+                    />}
                   </View>
                 ) : (
                   p.itens.map((i) => (
-                    <LinhaDoDia key={`${i.tipo}-${i.id}-${i.horario ?? ''}`} item={i} aoMudar={recarregar} />
+                    <LinhaDoDia key={i.chave} item={i} pet={p} aoMudar={recarregar} />
                   ))
                 )}
               </Cartao>
@@ -352,7 +313,7 @@ export default function Inicio() {
               {agendamentos.length > 0 ? (
                 <Cartao titulo="Próximos agendamentos">
                   {agendamentos.map((a) => (
-                    <View key={a.id} style={estilos.agendamento}>
+                    <View key={a.id} style={a.remarcadoDe ? estilos.agendamentoRemarcado : estilos.agendamento}>
                       <View style={estilos.linhaCorpo}>
                         <Texto>
                           {a.servicoNome} · {a.petNome}
@@ -360,8 +321,34 @@ export default function Inicio() {
                         <Texto variante="legenda" cor={cores.textoSecundario}>
                           {diaHora(a.inicio)} · {a.empresaNome}
                         </Texto>
+                        {/* Pago ou a pagar (pague em Pagamentos, antes ou depois) e o diário da estadia. */}
+                        {a.situacaoPagamento === 'PAGA' ? (
+                          <Texto variante="legenda" cor={cores.sucesso}>
+                            Pago
+                          </Texto>
+                        ) : a.situacaoPagamento === 'A_PAGAR' || a.situacaoPagamento === 'PARCIAL' ? (
+                          <Botao
+                            titulo="A pagar · pagar agora"
+                            variante="texto"
+                            accessibilityLabel={`Pagar ${a.servicoNome} de ${a.petNome}`}
+                            onPress={() => router.push({ pathname: '/pagamentos', params: { parte: 'apagar' } })}
+                          />
+                        ) : null}
+                        {a.estadia && (
+                          <Botao
+                            titulo="Diário da estadia"
+                            variante="texto"
+                            icone="notebook-outline"
+                            onPress={() =>
+                              router.push({
+                                pathname: '/estadia/[agendamentoId]',
+                                params: { agendamentoId: a.id, titulo: a.servicoNome, pet: a.petNome },
+                              })
+                            }
+                          />
+                        )}
                       </View>
-                      {a.confirmado ? (
+                      {a.remarcadoDe ? null : a.confirmado ? (
                         <View style={estilos.comIcone}>
                           <Icone nome="check-circle" tamanho={16} cor={cores.sucesso} />
                           <Texto variante="legenda" cor={cores.sucesso}>
@@ -370,6 +357,15 @@ export default function Inicio() {
                         </View>
                       ) : (
                         <Botao titulo="Confirmar" variante="secundaria" onPress={() => void confirmar(a.id)} />
+                      )}
+                      {a.remarcadoDe && (
+                        <RespostaRemarcacao
+                          agendamentoId={a.id}
+                          remarcadoDe={a.remarcadoDe}
+                          novoInicio={a.inicio}
+                          empresa={a.empresaNome}
+                          aoResponder={recarregar}
+                        />
                       )}
                     </View>
                   ))}
@@ -424,64 +420,7 @@ export default function Inicio() {
           )}
         </PainelDaAba>
       </Tela>
-
-      <BotaoMais
-        aberto={mais}
-        aoAlternar={() => setMais((m) => !m)}
-        nomePet={nomePet(petDoAtalho)}
-        aoEscolher={(destino) => {
-          setMais(false);
-          if (destino === 'servicos') router.push('/servicos');
-          else if (destino === 'novo-pet') router.push('/pets/novo');
-          else router.push({ pathname: `/pets/[petId]/${destino}`, params: { petId: petDoAtalho } });
-        }}
-      />
     </View>
-  );
-}
-
-type Destino = (typeof ATALHOS)[number]['destino'] | 'servicos' | 'novo-pet';
-
-const GERAIS = [
-  { rotulo: 'Agendar um serviço', destino: 'servicos', icone: 'calendar-plus' },
-  { rotulo: 'Cadastrar outro pet', destino: 'novo-pet', icone: 'paw' },
-] as const satisfies readonly { rotulo: string; destino: Destino; icone: NomeIcone }[];
-
-/** As ações de adicionar, numa gaveta que sobe do rodapé, abertas pelo + da barra do topo. */
-function BotaoMais({
-  aberto,
-  aoAlternar,
-  aoEscolher,
-  nomePet,
-}: {
-  aberto: boolean;
-  aoAlternar: () => void;
-  aoEscolher: (destino: Destino) => void;
-  nomePet: string;
-}) {
-  const item = (a: { rotulo: string; destino: Destino; icone: NomeIcone }) => (
-    <Pressable
-      key={a.destino}
-      accessibilityRole="button"
-      style={({ pressed }) => [estilos.menuItem, pressed && { backgroundColor: cores.superficie }]}
-      onPress={() => aoEscolher(a.destino)}
-    >
-      <View style={estilos.menuIcone}>
-        <Icone nome={a.icone} tamanho={20} cor={cores.secundaria} />
-      </View>
-      <Texto negrito>{a.rotulo}</Texto>
-    </Pressable>
-  );
-
-  return (
-    <Gaveta aberta={aberto} titulo="Adicionar" aoFechar={aoAlternar}>
-      <Texto variante="legenda" cor={cores.textoSecundario} style={estilos.menuGrupo}>
-        Registrar para {nomePet}
-      </Texto>
-      {ATALHOS.map(item)}
-      <View style={estilos.menuDivisor} />
-      {GERAIS.map(item)}
-    </Gaveta>
   );
 }
 
@@ -525,6 +464,7 @@ const estilos = criarEstilos(() => ({
   linhaFeita: { opacity: 0.75 },
   hora: { width: 48, fontWeight: '700' },
   linhaCorpo: { flex: 1, gap: 2 },
+  tituloLinha: { flexShrink: 1 },
   tituloFeito: { textDecorationLine: 'line-through', color: cores.textoSecundario },
   marcar: {
     minWidth: 64,
@@ -539,6 +479,13 @@ const estilos = criarEstilos(() => ({
   marcarFeito: { backgroundColor: cores.sucesso, borderColor: cores.sucesso },
   marcarTexto: { fontWeight: '700', color: cores.secundaria },
   vazio: { gap: espaco.xs },
+  // Remarcado: a resposta (aceitar ou não posso) fica embaixo do compromisso, na largura toda.
+  agendamentoRemarcado: {
+    gap: espaco.sm,
+    paddingVertical: espaco.sm,
+    borderTopWidth: 1,
+    borderTopColor: cores.cartaoBorda,
+  },
   agendamento: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -555,61 +502,5 @@ const estilos = criarEstilos(() => ({
     borderTopWidth: 1,
     borderTopColor: cores.cartaoBorda,
   },
-  avatar: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    borderWidth: 2,
-    borderColor: cores.destaque,
-    backgroundColor: cores.destaqueFundo,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  avatarLetra: { fontSize: 18 },
-  pilula: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 2,
-    padding: 3,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: cores.cartaoBorda,
-    backgroundColor: cores.elevado,
-    shadowColor: '#000',
-    shadowOpacity: 0.08,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 3 },
-    elevation: 2,
-  },
-  pilulaBotao: { width: 44, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
-  // A Pantera tem o "IA" ao lado da pata: a pílula dela é um pouco mais larga.
-  pilulaPantera: { width: 'auto', paddingHorizontal: 10 },
-  menu: {
-    minWidth: 240,
-    padding: espaco.md,
-    gap: 2,
-    borderRadius: 20,
-    backgroundColor: cores.elevado,
-    borderWidth: 1,
-    borderColor: cores.cartaoBorda,
-  },
-  menuGrupo: { paddingHorizontal: espaco.sm, paddingBottom: espaco.xs },
-  menuItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: espaco.md,
-    minHeight: 48,
-    paddingHorizontal: espaco.sm,
-    borderRadius: 12,
-  },
-  menuIcone: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: cores.superficie,
-  },
-  menuDivisor: { height: 1, marginVertical: espaco.xs, backgroundColor: cores.cartaoBorda },
 }));
 

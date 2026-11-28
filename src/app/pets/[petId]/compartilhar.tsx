@@ -1,14 +1,13 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, Share, View } from 'react-native';
+import { Linking, Share } from 'react-native';
 import { api } from '../../../api/cliente';
 import type { components } from '../../../api/esquema';
-import { Alerta, Botao, Campo, Cartao, Esqueleto, Opcoes, Tela, Texto } from '../../../componentes';
+import { Alerta, Botao, Campo, Cartao, Esqueleto, Opcoes, OpcoesMultiplas, Tela, Texto } from '../../../componentes';
 import { ESCOPOS, VALIDADES, dataExpiracao, problemaNoCompartilhamento, rotuloEscopo } from '../../../pets/compartilhar';
 import type { Escopo } from '../../../pets/compartilhar';
 import { mensagemDaApi } from '../../../pets/erros';
-import { alvoToqueMinimo, cores, espaco, raio } from '../../../tema/tokens';
-import { criarEstilos } from '../../../tema/estilos';
+import { cores } from '../../../tema/tokens';
 
 type Compartilhamento = components['schemas']['Compartilhamento'];
 type Empresa = components['schemas']['EmpresaPublica'];
@@ -22,6 +21,7 @@ export default function Compartilhar() {
   const [lista, setLista] = useState<Compartilhamento[] | null>(null);
   const [modo, setModo] = useState<Modo>('EMPRESA');
   const [email, setEmail] = useState('');
+  const [recado, setRecado] = useState('');
   const [busca, setBusca] = useState('');
   const [empresas, setEmpresas] = useState<Empresa[]>([]);
   const [empresaId, setEmpresaId] = useState('');
@@ -56,9 +56,8 @@ export default function Compartilhar() {
     setEmpresas((data?.itens ?? []).slice(0, 6));
   }
 
-  function alternar(e: Escopo) {
-    setEscopos((atual) => (atual.includes(e) ? atual.filter((x) => x !== e) : [...atual, e]));
-  }
+  /** O que a pessoa ou empresa pode ver; "Registrar na saúde" é uma permissão à parte. */
+  const paraVer = ESCOPOS.filter((e) => e.valor !== 'EDICAO_CLINICA' && (modo === 'EMPRESA' || !e.soEmpresas));
 
   async function compartilhar() {
     const problema = problemaNoCompartilhamento({ modo, email, empresaId, escopos });
@@ -70,7 +69,7 @@ export default function Compartilhar() {
       params: { path: { petId } },
       body: {
         escopos,
-        ...(modo === 'EMAIL' ? { destinatarioEmail: email.trim() } : { empresaId }),
+        ...(modo === 'EMAIL' ? { destinatarioEmail: email.trim(), ...(recado.trim() ? { recado: recado.trim() } : {}) } : { empresaId }),
         ...(dataExpiracao(validade) ? { dataExpiracao: dataExpiracao(validade) } : {}),
       },
     });
@@ -98,7 +97,13 @@ export default function Compartilhar() {
   return (
     <Tela aoAtualizar={() => setVersao((v) => v + 1)} titulo="Compartilhar perfil" subtitulo="Escolha com quem e o que mostrar.">
       {aviso && <Alerta tipo={aviso.tipo} titulo={aviso.titulo} mensagem={aviso.mensagem} />}
-      {link && <Botao titulo="Enviar o link" variante="secundaria" onPress={() => void Share.share({ message: link })} />}
+      {link && (
+        <>
+          <Botao titulo="Enviar o link" variante="secundaria" onPress={() => void Share.share({ message: link })} />
+          {/* A página que quem recebe vai ver (a ficha com o recado), para conferir antes de mandar. */}
+          <Botao titulo="Ver a página do link" variante="texto" icone="open-in-new" onPress={() => void Linking.openURL(link)} />
+        </>
+      )}
 
       <Cartao titulo="Novo compartilhamento">
         <Opcoes<Modo>
@@ -111,7 +116,18 @@ export default function Compartilhar() {
           aoMudar={setModo}
         />
         {modo === 'EMAIL' ? (
-          <Campo rotulo="E-mail de quem recebe" keyboardType="email-address" autoCapitalize="none" value={email} onChangeText={setEmail} />
+          <>
+            <Campo rotulo="E-mail de quem recebe" keyboardType="email-address" autoCapitalize="none" value={email} onChangeText={setEmail} />
+            {/* Ficha para quem cuida (pet sitter, parente): o recado aparece no e-mail e na página do link. */}
+            <Campo
+              rotulo="Recado para quem cuida (opcional)"
+              value={recado}
+              onChangeText={setRecado}
+              multiline
+              maxLength={1000}
+              placeholder="Ex.: meu telefone, a clínica de confiança, manias e horários do pet"
+            />
+          </>
         ) : (
           <>
             <Campo rotulo="Buscar empresa" value={busca} onChangeText={setBusca} onSubmitEditing={() => void buscarEmpresas()} />
@@ -124,23 +140,25 @@ export default function Compartilhar() {
         <Texto variante="legenda" negrito>
           O que compartilhar
         </Texto>
-        <View style={estilos.grupo} accessibilityLabel="O que compartilhar">
-          {ESCOPOS.filter((e) => modo === 'EMPRESA' || e.valor !== 'EDICAO_CLINICA').map((e) => {
-            const marcado = escopos.includes(e.valor);
-            return (
-              <Pressable
-                key={e.valor}
-                accessibilityRole="checkbox"
-                accessibilityLabel={e.rotulo}
-                accessibilityState={{ checked: marcado }}
-                onPress={() => alternar(e.valor)}
-                style={[estilos.opcao, marcado && estilos.marcada]}
-              >
-                <Texto cor={marcado ? cores.sobrePrimaria : cores.texto}>{e.rotulo}</Texto>
-              </Pressable>
-            );
-          })}
-        </View>
+        <OpcoesMultiplas
+          rotulo="O que compartilhar"
+          opcoes={paraVer}
+          valores={escopos.filter((e) => paraVer.some((o) => o.valor === e))}
+          aoMudar={(v) => setEscopos([...v, ...escopos.filter((e) => !paraVer.some((o) => o.valor === e))])}
+          colunas={2}
+          todos
+        />
+        {modo === 'EMPRESA' && (
+          <OpcoesMultiplas
+            rotulo="Permissão para a empresa"
+            opcoes={ESCOPOS.filter((e) => e.valor === 'EDICAO_CLINICA')}
+            valores={escopos.filter((e) => e === 'EDICAO_CLINICA')}
+            aoMudar={(v) => setEscopos([...escopos.filter((e) => e !== 'EDICAO_CLINICA'), ...v])}
+          />
+        )}
+        {modo === 'EMPRESA' && (
+          <Texto variante="legenda">Peso, alimentação, rotinas, sintomas e cio: a empresa só vê, não muda nada. Desmarcado, ela não vê.</Texto>
+        )}
         <Texto variante="legenda" negrito>
           Por quanto tempo
         </Texto>
@@ -163,6 +181,7 @@ export default function Compartilhar() {
               subtitulo={`${SITUACAO[c.status ?? ''] ?? c.status}${c.dataExpiracao ? ` · até ${new Date(c.dataExpiracao).toLocaleDateString('pt-BR')}` : ''}`}
             >
               <Texto variante="legenda">{c.escopos.map(rotuloEscopo).join(', ')}</Texto>
+              {c.recado ? <Texto variante="legenda">Recado: {c.recado}</Texto> : null}
               {c.status === 'ATIVO' && (
                 <Botao titulo="Revogar" variante="texto" accessibilityLabel={`Revogar acesso de ${quem}`} onPress={() => void revogar(c)} />
               )}
@@ -173,16 +192,3 @@ export default function Compartilhar() {
     </Tela>
   );
 }
-
-const estilos = criarEstilos(() => ({
-  grupo: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco.sm },
-  opcao: {
-    minHeight: alvoToqueMinimo,
-    justifyContent: 'center',
-    paddingHorizontal: espaco.md,
-    borderWidth: 1,
-    borderColor: cores.textoSecundario,
-    borderRadius: raio.padrao,
-  },
-  marcada: { backgroundColor: cores.primaria, borderColor: cores.primaria },
-}));

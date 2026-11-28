@@ -78,6 +78,12 @@ export default function DetalheDaSolicitacao() {
       <Cartao titulo={rotuloStatus(s)} subtitulo={`${aceita ? 'Horário confirmado' : 'Horário pedido'}: ${quandoSolicitacao(s)}`}>
         {s.agendamento && <Texto>Valor contratado: {reais(s.agendamento.precoContratado)}</Texto>}
         {s.motivoRecusa && <Texto>Motivo da recusa: {s.motivoRecusa}</Texto>}
+        {s.adicionais.length > 0 && (
+          <Texto>
+            {s.diarias ? 'Durante a estadia (a empresa marca o horário)' : 'Na mesma visita, em seguida'}:{' '}
+            {s.adicionais.map((a) => `${a.nome} (${a.duracaoMinutos} min)`).join(', ')}
+          </Texto>
+        )}
         {s.observacoes && <Texto variante="legenda">Suas observações: {s.observacoes}</Texto>}
       </Cartao>
 

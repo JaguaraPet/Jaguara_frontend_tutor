@@ -90,7 +90,11 @@ export default function Servicos() {
   }
 
   return (
-    <Tela titulo="Serviços" subtitulo="Encontre clínicas, pet shops, hotéis e creches.">
+    <Tela
+      titulo="Serviços"
+      subtitulo="Encontre clínicas, pet shops, hotéis, creches e casas de cuidado."
+      acao={{ rotulo: 'Produtos', icone: 'shopping-outline', aoTocar: () => router.push('/produtos') }}
+    >
       <View style={estilos.busca}>
         <Busca
           rotulo="Buscar empresa ou serviço"

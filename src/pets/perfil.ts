@@ -35,3 +35,20 @@ export function proximaDose(
     .map((v) => ({ nomeVacina: v.nomeVacina, data: v.dataProximaDose! }))
     .sort((a, b) => a.data.localeCompare(b.data))[0];
 }
+
+/**
+ * Vacinas atrasadas, com a mesma regra do Início: a dose mais nova de cada vacina decide; se a
+ * próxima dose dela já passou, a vacina está atrasada (uma dose antiga já refeita não conta).
+ */
+export function vacinasAtrasadas<V extends { nomeVacina: string; dataAplicacao: string; dataProximaDose?: string }>(
+  vacinas: V[],
+  hoje: string,
+): V[] {
+  const maisNova = new Map<string, V>();
+  for (const v of vacinas) {
+    const chave = v.nomeVacina.trim().toLowerCase();
+    const atual = maisNova.get(chave);
+    if (!atual || v.dataAplicacao > atual.dataAplicacao) maisNova.set(chave, v);
+  }
+  return [...maisNova.values()].filter((v) => !!v.dataProximaDose && v.dataProximaDose < hoje);
+}

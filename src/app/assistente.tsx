@@ -59,6 +59,8 @@ export default function Assistente() {
   const [pets, setPets] = useState<Pet[] | null>(null);
   const [petId, setPetId] = useState('');
   const montado = useRef(true);
+  // Cada "Nova conversa" encerra a atual e abre outra do zero.
+  const [rodada, setRodada] = useState(0);
 
   useEffect(() => {
     void api.GET('/pets').then(({ data }) => {
@@ -93,7 +95,15 @@ export default function Assistente() {
     return () => {
       montado.current = false;
     };
-  }, [pets, petId]);
+  }, [pets, petId, rodada]);
+
+  async function novaConversa() {
+    if (estado.tipo !== 'pronto') return;
+    await api.POST('/conversas/{conversaId}/encerramento', { params: { path: { conversaId: estado.conversaId } } });
+    setMensagens([]);
+    setEstado({ tipo: 'carregando' });
+    setRodada((r) => r + 1);
+  }
 
   async function enviar(pergunta = texto) {
     if (estado.tipo !== 'pronto' || !pergunta.trim()) return;
@@ -153,6 +163,7 @@ export default function Assistente() {
     <Tela
       titulo="Pantera"
       subtitulo="A assistente virtual do Jaguara. Orienta, mas não substitui o veterinário."
+      acao={{ rotulo: 'Nova conversa', icone: 'chat-plus-outline', aoTocar: () => void novaConversa() }}
       rodape={
         <Compositor
           rotulo="Sua pergunta"

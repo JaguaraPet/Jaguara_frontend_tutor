@@ -14,6 +14,16 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <link rel="manifest" href="/manifest.json" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <script>
+      // A página nasce na cor do tema escolhido (src/tema/preferencia.ts), antes de o app carregar:
+      // sem isso, entrar, sair ou voltar do pagamento piscava branco no modo escuro.
+      try {
+        var t = localStorage.getItem('jaguara.tema');
+        var escuro = t === 'escuro' || (t !== 'claro' && matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.style.backgroundColor = escuro ? '#0B1D14' : '#FAF6EC';
+        document.documentElement.style.colorScheme = escuro ? 'dark' : 'light';
+      } catch (e) {}
+    </script>
     <style id="expo-reset">
       html,
       body {

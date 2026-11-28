@@ -7,6 +7,7 @@ import type { components } from '../../../api/esquema';
 import { Alerta, Botao, Campo, Cartao, Esqueleto, Gaveta, Tela, Texto, Vazio } from '../../../componentes';
 import { hojeBrasilia } from '../../../pets/datas';
 import { mensagemDaApi } from '../../../pets/erros';
+import { RacaoDoPacote } from '../../../pets/RacaoDoPacote';
 import { cores, espaco, raio } from '../../../tema/tokens';
 import { criarEstilos } from '../../../tema/estilos';
 
@@ -168,22 +169,24 @@ export default function Alimentacao() {
       )}
       <Gaveta aberta={editandoPlano} titulo="Plano alimentar" aoFechar={() => setEditandoPlano(false)}>
           <Campo rotulo="Alimento" value={p.alimento} onChangeText={(t) => setP({ ...p, alimento: t })} />
-          <Campo rotulo="Meta diária (g)" keyboardType="decimal-pad" value={p.meta} onChangeText={(t) => setP({ ...p, meta: t })} />
-          <Campo
+          <Campo seletor="numero" passo={10} rotulo="Meta diária (g)" keyboardType="decimal-pad" value={p.meta} onChangeText={(t) => setP({ ...p, meta: t })} />
+          <Campo seletor="numero" passo={10}
             rotulo="Limite diário (g, opcional)"
             keyboardType="decimal-pad"
             value={p.limite}
             onChangeText={(t) => setP({ ...p, limite: t })}
           />
-          <Campo rotulo="Refeições por dia" keyboardType="number-pad" value={p.refeicoes} onChangeText={(t) => setP({ ...p, refeicoes: t })} />
+          <Campo seletor="numero" minimo={1} maximo={12} rotulo="Refeições por dia" keyboardType="number-pad" value={p.refeicoes} onChangeText={(t) => setP({ ...p, refeicoes: t })} />
           <Botao titulo="Salvar plano" onPress={() => void salvarPlano()} />
           <Botao titulo="Cancelar" variante="texto" onPress={() => setEditandoPlano(false)} />
       </Gaveta>
 
+      <RacaoDoPacote petId={petId} />
+
       <Cartao titulo="Registrar refeição">
         <Campo rotulo="Alimento da refeição" value={r.alimento} onChangeText={(t) => setR({ ...r, alimento: t })} />
-        <Campo rotulo="Quantidade (g)" keyboardType="decimal-pad" value={r.quantidade} onChangeText={(t) => setR({ ...r, quantidade: t })} />
-        <Campo rotulo="Hora (HH:MM)" keyboardType="number-pad" value={r.hora} onChangeText={(t) => setR({ ...r, hora: mascararHora(t) })} />
+        <Campo seletor="numero" passo={10} rotulo="Quantidade (g)" keyboardType="decimal-pad" value={r.quantidade} onChangeText={(t) => setR({ ...r, quantidade: t })} />
+        <Campo seletor="hora" rotulo="Hora (HH:MM)" keyboardType="number-pad" value={r.hora} onChangeText={(t) => setR({ ...r, hora: mascararHora(t) })} />
         <Campo rotulo="Observação (opcional)" value={r.observacao} onChangeText={(t) => setR({ ...r, observacao: t })} />
         <Botao titulo="Registrar" onPress={() => void registrar()} />
       </Cartao>
