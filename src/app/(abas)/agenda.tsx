@@ -1,10 +1,10 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { TIPOS_EVENTO, horaDe, porDia, rotuloDoDia } from '../../agenda/agenda';
 import { api } from '../../api/cliente';
 import type { components } from '../../api/esquema';
-import { Alerta, Botao, Cartao, Icone, Opcoes, Tela, Texto } from '../../componentes';
+import { Alerta, Botao, Cartao, Confirmacao, Esqueleto, Icone, Opcoes, Tela, Texto, Vazio } from '../../componentes';
 import { cores, espaco } from '../../tema/tokens';
 
 type Pet = components['schemas']['Pet'];
@@ -62,14 +62,14 @@ export default function Agenda() {
 
   if (pets === null) {
     return (
-      <Tela titulo="Agenda">
-        <ActivityIndicator color={cores.destaque} accessibilityLabel="Carregando a agenda" />
+      <Tela aoAtualizar={() => setVersao((v) => v + 1)} titulo="Agenda">
+        <Esqueleto rotulo="Carregando a agenda" />
       </Tela>
     );
   }
   if (pets.length === 0) {
     return (
-      <Tela titulo="Agenda" subtitulo="Seus eventos, lembretes e agendamentos aparecem aqui.">
+      <Tela aoAtualizar={() => setVersao((v) => v + 1)} titulo="Agenda" subtitulo="Seus eventos, lembretes e agendamentos aparecem aqui.">
         <Alerta tipo="info" titulo="Cadastre um pet primeiro" mensagem="A agenda é organizada por pet." />
         <Botao titulo="Cadastrar pet" larguraTotal onPress={() => router.push('/pets/novo')} />
       </Tela>
@@ -79,7 +79,7 @@ export default function Agenda() {
   const grupos = porDia(eventos ?? []);
 
   return (
-    <Tela titulo="Agenda" subtitulo="Próximos 30 dias.">
+    <Tela aoAtualizar={() => setVersao((v) => v + 1)} titulo="Agenda" subtitulo="Próximos 30 dias.">
       {pets.length > 1 && (
         <Opcoes
           rotulo="Pet"
@@ -98,24 +98,19 @@ export default function Agenda() {
       />
       <Botao titulo="Google Agenda" variante="secundaria" larguraTotal onPress={() => router.push('/calendario')} />
       {aviso && <Alerta tipo="erro" titulo={aviso} />}
-      {excluindo && (
-        <Alerta
-          tipo="alerta"
-          titulo={`Excluir "${excluindo.titulo}"?`}
-          mensagem="O lembrete deste evento também é cancelado."
-        />
-      )}
-      {excluindo && (
-        <View style={estilos.acoes}>
-          <Botao titulo="Excluir" variante="perigo" onPress={() => void excluir()} />
-          <Botao titulo="Manter" variante="texto" onPress={() => setExcluindo(null)} />
-        </View>
-      )}
+      <Confirmacao
+        aberta={!!excluindo}
+        titulo={`Excluir "${excluindo?.titulo ?? ''}"?`}
+        mensagem="O lembrete deste evento também é cancelado."
+        confirmar="Excluir"
+        aoConfirmar={() => void excluir()}
+        aoCancelar={() => setExcluindo(null)}
+      />
 
       {eventos === null ? (
-        <ActivityIndicator color={cores.destaque} accessibilityLabel="Carregando os eventos" />
+        <Esqueleto rotulo="Carregando os eventos" />
       ) : grupos.length === 0 ? (
-        <Texto cor={cores.textoSecundario}>Nada marcado nos próximos 30 dias.</Texto>
+        <Vazio icone="calendar-blank-outline" titulo="Nada marcado nos próximos 30 dias." texto="Toque em Novo evento para lembrar de consultas, banhos e passeios." />
       ) : (
         grupos.map((g) => (
           <View key={g.dia} style={estilos.dia}>

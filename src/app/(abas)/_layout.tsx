@@ -6,6 +6,7 @@ import { registrarAparelho } from '../../notificacoes/push';
 import { temTermoPendente } from '../../privacidade/termos';
 import { useUsuario } from '../../sessao/useUsuario';
 import { familiaPorPeso } from '../../tema/fontes';
+import { Dock, DentroDaDock } from '../../componentes/Dock';
 import { cores } from '../../tema/tokens';
 
 type NomeIcone = ComponentProps<typeof MaterialCommunityIcons>['name'];
@@ -18,6 +19,8 @@ const abas: { nome: string; titulo: string; icone: NomeIcone }[] = [
   { nome: 'servicos', titulo: 'Serviços', icone: 'storefront' },
   { nome: 'perfil', titulo: 'Perfil', icone: 'account-circle' },
 ];
+
+const ICONES = Object.fromEntries(abas.map((a) => [a.nome, a.icone]));
 
 /** As abas exigem login: sem sessão, o tutor vai para as boas-vindas. */
 export default function LayoutAbas() {
@@ -39,13 +42,19 @@ export default function LayoutAbas() {
   if (termoPendente) return <Redirect href="/termos-pendentes" />;
 
   return (
+    <DentroDaDock.Provider value>
     <Tabs
+      tabBar={(props) => <Dock {...props} icones={ICONES} />}
       screenOptions={{
         headerShown: false,
+        // Trocar de aba desliza o conteúdo de leve, em vez de piscar.
+        animation: 'shift',
+        sceneStyle: { backgroundColor: cores.fundo },
         tabBarActiveTintColor: cores.destaque,
         tabBarInactiveTintColor: cores.textoSecundario,
         tabBarLabelStyle: { fontFamily: familiaPorPeso('600'), fontSize: 12 },
-        tabBarStyle: { minHeight: 64, backgroundColor: cores.barra, borderTopColor: cores.borda },
+        // A dock flutua por cima do conteúdo: o fundo da tela continua atrás dela.
+        tabBarStyle: { position: 'absolute', backgroundColor: 'transparent', borderTopWidth: 0, elevation: 0 },
       }}
     >
       {abas.map((aba) => (
@@ -66,5 +75,6 @@ export default function LayoutAbas() {
         />
       ))}
     </Tabs>
+    </DentroDaDock.Provider>
   );
 }

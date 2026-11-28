@@ -1,10 +1,10 @@
 import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { api } from '../api/cliente';
 import type { components } from '../api/esquema';
 import { preco } from '../catalogo/catalogo';
-import { Alerta, Botao, Cartao, Tela, Texto } from '../componentes';
+import { Alerta, Botao, Cartao, Esqueleto, Tela, Texto } from '../componentes';
 import { CobrancaPendente, FormularioPagamento, type Pagamento } from '../pagamento/FormularioPagamento';
 import { mensagemDaApi } from '../pets/erros';
 import { dataBr } from '../pets/formulario';
@@ -18,7 +18,7 @@ type Situacao = {
 };
 
 const BENEFICIOS = [
-  'Assistente virtual para dúvidas do dia a dia do seu pet',
+  'A Pantera, assistente virtual para as dúvidas do dia a dia do seu pet',
   'Respostas que consideram espécie, idade e alergias do pet',
   'Tudo do plano gratuito: saúde, rotina, agenda e despesas',
 ];
@@ -81,14 +81,14 @@ export default function Pantera() {
         {erro ? (
           <Alerta tipo="erro" titulo="Plano indisponível" mensagem={erro} />
         ) : (
-          <ActivityIndicator color={cores.destaque} accessibilityLabel="Carregando o plano" />
+          <Esqueleto rotulo="Carregando o plano" />
         )}
       </Tela>
     );
   }
 
   return (
-    <Tela titulo="Plano PANTERA" subtitulo="O assistente virtual do Jaguara para o seu pet.">
+    <Tela titulo="Plano PANTERA" subtitulo="Converse com a Pantera, a assistente virtual do Jaguara.">
       {erro && <Alerta tipo="erro" titulo="Não foi possível assinar" mensagem={erro} />}
       {situacao.vigente ? (
         <Alerta

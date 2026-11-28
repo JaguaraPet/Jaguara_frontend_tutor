@@ -1,9 +1,11 @@
 import { useFonts } from 'expo-font';
-import { Stack } from 'expo-router';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
 import { useEffect, useState } from 'react';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { Avisos } from '../componentes/Avisos';
 import { sessao } from '../sessao/sessao';
 import { fontesDoApp } from '../tema/fontes';
 import { carregarPreferenciaTema, useModoTema } from '../tema/preferencia';
@@ -36,16 +38,37 @@ export default function LayoutRaiz() {
 
   if (!pronto) return null;
 
+  // A navegação pinta o fundo de cada tela com a cor do tema dela; sem isso aparecia um clarão
+  // branco (ou preto) por meio segundo enquanto a próxima tela montava ou deslizava.
+  const base = modo === 'escuro' ? DarkTheme : DefaultTheme;
+  const temaNavegacao = {
+    ...base,
+    colors: {
+      ...base.colors,
+      background: cores.fundo,
+      card: cores.fundo,
+      text: cores.texto,
+      border: cores.borda,
+      primary: cores.destaque,
+    },
+  };
+
   return (
-    <>
-      <StatusBar style={modo === 'escuro' ? 'light' : 'dark'} />
-      <Stack
-        key={modo}
-        screenOptions={{
-          headerShown: false,
-          contentStyle: { backgroundColor: cores.fundo },
-        }}
-      />
-    </>
+    <GestureHandlerRootView style={{ flex: 1, backgroundColor: cores.fundo }}>
+      <ThemeProvider value={temaNavegacao}>
+        <StatusBar style={modo === 'escuro' ? 'light' : 'dark'} />
+        <Stack
+          key={modo}
+          screenOptions={{
+            headerShown: false,
+            contentStyle: { backgroundColor: cores.fundo },
+            // Telas novas deslizam da direita, e voltar com o gesto de arrastar da borda funciona.
+            animation: 'slide_from_right',
+            gestureEnabled: true,
+          }}
+        />
+        <Avisos />
+      </ThemeProvider>
+    </GestureHandlerRootView>
   );
 }

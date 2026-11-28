@@ -39,7 +39,7 @@ describe('UC-37 · Alergias e restrições no app', () => {
     jest.spyOn(api, 'GET').mockImplementation(() => resposta([]) as never);
     const post = jest.spyOn(api, 'POST').mockImplementation(() => resposta(lista[0], 201) as never);
     await render(<Alergias />);
-    await fireEvent.press(await screen.findByText('Registrar alergia ou restrição'));
+    await fireEvent.press(await screen.findByLabelText('Registrar alergia ou restrição'));
     await fireEvent.press(screen.getByRole('radio', { name: 'Restrição a medicamento' }));
     await fireEvent.changeText(screen.getByLabelText('A que o pet reage'), 'Dipirona');
     await fireEvent.press(screen.getByRole('radio', { name: 'Grave' }));
@@ -55,7 +55,7 @@ describe('UC-37 · Alergias e restrições no app', () => {
     jest.spyOn(api, 'GET').mockImplementation(() => resposta([]) as never);
     const post = jest.spyOn(api, 'POST');
     await render(<Alergias />);
-    await fireEvent.press(await screen.findByText('Registrar alergia ou restrição'));
+    await fireEvent.press(await screen.findByLabelText('Registrar alergia ou restrição'));
     await fireEvent.changeText(screen.getByLabelText('Identificada em (opcional, DD/MM/AAAA)'), '01012999');
     await fireEvent.press(screen.getByText('Salvar'));
     expect(screen.getByText('A data não pode ser futura.')).toBeOnTheScreen();

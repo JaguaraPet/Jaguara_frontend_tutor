@@ -1,11 +1,11 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { api } from '../../../api/cliente';
 import type { components } from '../../../api/esquema';
-import { Alerta, Botao, Campo, Cartao, Opcoes, Tela, Texto } from '../../../componentes';
+import { Alerta, Botao, Campo, Cartao, Confirmacao, Esqueleto, Opcoes, Tela, Texto } from '../../../componentes';
 import { mensagemDaApi } from '../../../pets/erros';
-import { cores, espaco } from '../../../tema/tokens';
+import { espaco } from '../../../tema/tokens';
 
 type Responsavel = components['schemas']['Responsavel'];
 type Tipo = 'PRINCIPAL' | 'ADICIONAL';
@@ -91,28 +91,24 @@ export default function Responsaveis() {
 
   if (lista === null) {
     return (
-      <Tela titulo="Responsáveis">
-        <ActivityIndicator color={cores.destaque} accessibilityLabel="Carregando os responsáveis" />
+      <Tela aoAtualizar={() => setVersao((v) => v + 1)} titulo="Responsáveis">
+        <Esqueleto rotulo="Carregando os responsáveis" />
       </Tela>
     );
   }
 
   return (
-    <Tela titulo="Responsáveis" subtitulo="Quem cuida do pet com você.">
+    <Tela aoAtualizar={() => setVersao((v) => v + 1)} titulo="Responsáveis" subtitulo="Quem cuida do pet com você.">
       {aviso && <Alerta tipo={aviso.tipo} titulo={aviso.titulo} mensagem={aviso.mensagem} />}
-      {removendo && (
-        <>
-          <Alerta
-            tipo="alerta"
-            titulo={removendo.voce ? 'Deixar de ser responsável?' : `Remover ${removendo.nome}?`}
-            mensagem={removendo.voce ? 'O pet sai da sua lista.' : 'A pessoa deixa de ver o pet.'}
-          />
-          <View style={estilos.acoes}>
-            <Botao titulo="Confirmar" variante="perigo" onPress={() => void remover()} />
-            <Botao titulo="Cancelar" variante="texto" onPress={() => setRemovendo(null)} />
-          </View>
-        </>
-      )}
+      <Confirmacao
+        aberta={!!removendo}
+        titulo={removendo?.voce ? 'Deixar de ser responsável?' : `Remover ${removendo?.nome ?? ''}?`}
+        mensagem={removendo?.voce ? 'O pet sai da sua lista.' : 'A pessoa deixa de ver o pet.'}
+        confirmar="Confirmar"
+        cancelar="Cancelar"
+        aoConfirmar={() => void remover()}
+        aoCancelar={() => setRemovendo(null)}
+      />
 
       {lista.map((r) => (
         <Cartao key={r.tutorId} titulo={r.voce ? `${r.nome} (você)` : r.nome} subtitulo={rotulo(r.tipo)}>

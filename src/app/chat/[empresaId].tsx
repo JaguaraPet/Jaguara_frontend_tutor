@@ -1,9 +1,9 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { View } from 'react-native';
 import { api } from '../../api/cliente';
 import type { components } from '../../api/esquema';
-import { Alerta, Botao, Campo, Tela, Texto } from '../../componentes';
+import { Alerta, Botao, Compositor, Esqueleto, Tela, Texto } from '../../componentes';
 import { mensagemDaApi } from '../../pets/erros';
 import { useUsuario } from '../../sessao/useUsuario';
 import { cores, espaco, raio } from '../../tema/tokens';
@@ -95,7 +95,7 @@ export default function ChatEmpresa() {
   if (estado.tipo === 'carregando') {
     return (
       <Tela titulo={titulo}>
-        <ActivityIndicator color={cores.destaque} accessibilityLabel="Abrindo a conversa" />
+        <Esqueleto rotulo="Abrindo a conversa" />
       </Tela>
     );
   }
@@ -109,7 +109,20 @@ export default function ChatEmpresa() {
   }
 
   return (
-    <Tela titulo={titulo} subtitulo="As respostas da empresa aparecem aqui.">
+    <Tela
+      titulo={titulo}
+      subtitulo="As respostas da empresa aparecem aqui."
+      rodape={
+        <Compositor
+          rotulo="Sua mensagem"
+          placeholder="Escreva para a empresa"
+          valor={texto}
+          aoMudar={setTexto}
+          desativado={enviando}
+          aoEnviar={() => void enviar()}
+        />
+      }
+    >
       {aviso && <Alerta tipo="erro" titulo="Mensagem não enviada" mensagem={aviso} />}
       <View style={estilos.conversa} accessibilityLiveRegion="polite">
         {mensagens.length === 0 && (
@@ -127,14 +140,6 @@ export default function ChatEmpresa() {
           );
         })}
       </View>
-      <Campo rotulo="Sua mensagem" value={texto} onChangeText={setTexto} multiline maxLength={4000} />
-      <Botao
-        titulo="Enviar"
-        larguraTotal
-        carregando={enviando}
-        disabled={!texto.trim()}
-        onPress={() => void enviar()}
-      />
     </Tela>
   );
 }

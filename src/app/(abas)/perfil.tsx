@@ -20,7 +20,7 @@ export default function Perfil() {
       />
       <Cartao
         titulo="Plano PANTERA"
-        subtitulo="Assistente virtual para o seu pet"
+        subtitulo="Converse com a Pantera, a assistente do seu pet"
         aoTocar={() => router.push('/pantera')}
       />
       <Botao

@@ -1,9 +1,9 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { api } from '../../api/cliente';
 import type { components } from '../../api/esquema';
-import { Botao, Cartao, Opcoes, Tela, Texto } from '../../componentes';
+import { Botao, Cartao, Esqueleto, Opcoes, Tela, Texto } from '../../componentes';
 import { FotoPet } from '../../pets/FotoPet';
 import { textoIdade } from '../../pets/perfil';
 import { cores, espaco } from '../../tema/tokens';
@@ -58,13 +58,13 @@ export default function Pets() {
   }
 
   return (
-    <Tela titulo="Pets" subtitulo="Saúde, rotina e documentos de cada um.">
+    <Tela aoAtualizar={() => setVersao((v) => v + 1)} titulo="Pets" subtitulo="Saúde, rotina e documentos de cada um.">
       <Botao titulo="Cadastrar pet" larguraTotal onPress={() => router.push('/pets/novo')} />
       <Opcoes rotulo="Situação" opcoes={FILTROS} valor={status} aoMudar={filtrar} />
       {erro ? (
         <Texto cor={cores.erro}>Não foi possível carregar os pets. Puxe a tela ou tente de novo em instantes.</Texto>
       ) : lista === null ? (
-        <ActivityIndicator color={cores.destaque} accessibilityLabel="Carregando os pets" />
+        <Esqueleto rotulo="Carregando os pets" />
       ) : lista.length === 0 ? (
         <Texto cor={cores.textoSecundario}>{VAZIO[status]}</Texto>
       ) : (

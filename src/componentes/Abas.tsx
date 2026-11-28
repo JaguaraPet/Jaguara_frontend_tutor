@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
-import { Animated, Pressable, ScrollView, View } from 'react-native';
+import { Animated, Pressable, View } from 'react-native';
 import { cores, espaco, raio } from '../tema/tokens';
 import { criarEstilos } from '../tema/estilos';
+import { RolagemLateral } from './RolagemLateral';
 import { Texto } from './Texto';
 
 export type Aba<Chave extends string> = {
@@ -24,9 +25,7 @@ type Props<Chave extends string> = {
  */
 export function Abas<Chave extends string>({ abas, ativa, aoMudar, rotulo }: Props<Chave>) {
   return (
-    <ScrollView
-      horizontal
-      showsHorizontalScrollIndicator={false}
+    <RolagemLateral
       contentContainerStyle={estilos.linha}
       accessibilityRole="tablist"
       accessibilityLabel={rotulo}
@@ -59,7 +58,7 @@ export function Abas<Chave extends string>({ abas, ativa, aoMudar, rotulo }: Pro
           </Pressable>
         );
       })}
-    </ScrollView>
+    </RolagemLateral>
   );
 }
 
@@ -115,7 +114,8 @@ const estilos = criarEstilos(() => ({
     borderRadius: 11,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: cores.destaque,
+    // Dourado nos dois modos (o "destaque" do modo claro é marrom e destoava com o número escuro).
+    backgroundColor: cores.primaria,
   },
   contadorAtivo: { backgroundColor: cores.sobrePrimaria },
 }));

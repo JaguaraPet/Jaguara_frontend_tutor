@@ -2,10 +2,10 @@ import { File, Paths } from 'expo-file-system';
 import { router } from 'expo-router';
 import { shareAsync } from 'expo-sharing';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Switch, View } from 'react-native';
+import { StyleSheet, Switch, View } from 'react-native';
 import { api } from '../api/cliente';
 import type { components } from '../api/esquema';
-import { Alerta, Botao, Campo, Cartao, Tela, Texto } from '../componentes';
+import { Alerta, Botao, Campo, Cartao, Esqueleto, Tela, Texto } from '../componentes';
 import { mensagemDaApi } from '../pets/erros';
 import { sessao } from '../sessao/sessao';
 import { cores, espaco } from '../tema/tokens';
@@ -75,11 +75,11 @@ export default function Privacidade() {
   }
 
   return (
-    <Tela titulo="Privacidade" subtitulo="Seus dados e consentimentos (LGPD).">
+    <Tela aoAtualizar={() => setVersao((v) => v + 1)} titulo="Privacidade" subtitulo="Seus dados e consentimentos (LGPD).">
       {aviso && <Alerta tipo={aviso.tipo} titulo={aviso.titulo} mensagem={aviso.mensagem} />}
       <Texto variante="titulo2">Termos e consentimentos</Texto>
       {lista === null ? (
-        <ActivityIndicator color={cores.destaque} accessibilityLabel="Carregando os consentimentos" />
+        <Esqueleto rotulo="Carregando os consentimentos" />
       ) : (
         lista.map((c) => (
           <Cartao key={c.termoId} titulo={c.titulo} subtitulo={`Versão ${c.versao}${c.dataAceite ? ` · aceito em ${dataBr(c.dataAceite)}` : ''}`}>

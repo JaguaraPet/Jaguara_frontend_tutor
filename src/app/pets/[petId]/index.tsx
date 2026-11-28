@@ -1,9 +1,9 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { api } from '../../../api/cliente';
 import type { components } from '../../../api/esquema';
-import { Abas, Alerta, Botao, Cartao, Icone, PainelDaAba, Tela, Texto } from '../../../componentes';
+import { Abas, Alerta, Botao, Cartao, Esqueleto, Icone, PainelDaAba, Tela, Texto } from '../../../componentes';
 import type { Aba, NomeIcone } from '../../../componentes';
 import { DesarquivarPet } from '../../../pets/ArquivarPet';
 import { FotoPet } from '../../../pets/FotoPet';
@@ -78,7 +78,7 @@ export default function PerfilPet() {
 
   if (erro) {
     return (
-      <Tela titulo="Pet">
+      <Tela aoAtualizar={() => setVersao((n) => n + 1)} titulo="Pet">
         <Alerta tipo="erro" titulo="Pet indisponível" mensagem="Não encontramos este pet ou você não tem acesso a ele." />
         <Botao titulo="Voltar" variante="secundaria" onPress={() => router.back()} />
       </Tela>
@@ -86,8 +86,8 @@ export default function PerfilPet() {
   }
   if (!pet) {
     return (
-      <Tela titulo="Pet">
-        <ActivityIndicator color={cores.destaque} accessibilityLabel="Carregando o pet" />
+      <Tela aoAtualizar={() => setVersao((n) => n + 1)} titulo="Pet">
+        <Esqueleto rotulo="Carregando o pet" />
       </Tela>
     );
   }
@@ -107,7 +107,7 @@ export default function PerfilPet() {
   ];
 
   return (
-    <Tela titulo={pet.nome} subtitulo={[pet.especie, pet.raca].filter(Boolean).join(' · ')}>
+    <Tela aoAtualizar={() => setVersao((n) => n + 1)} titulo={pet.nome} subtitulo={[pet.especie, pet.raca].filter(Boolean).join(' · ')}>
       <FotoPet
         petId={pet.id!}
         nome={pet.nome}

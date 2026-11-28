@@ -1,10 +1,10 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { View } from 'react-native';
 import { mascararHora } from '../../../agenda/agenda';
 import { api } from '../../../api/cliente';
 import type { components } from '../../../api/esquema';
-import { Alerta, Botao, Campo, Cartao, Tela, Texto } from '../../../componentes';
+import { Alerta, Botao, Campo, Cartao, Esqueleto, Gaveta, Tela, Texto, Vazio } from '../../../componentes';
 import { hojeBrasilia } from '../../../pets/datas';
 import { mensagemDaApi } from '../../../pets/erros';
 import { cores, espaco, raio } from '../../../tema/tokens';
@@ -125,8 +125,8 @@ export default function Alimentacao() {
 
   if (plano === undefined) {
     return (
-      <Tela titulo="Alimentação">
-        <ActivityIndicator color={cores.destaque} accessibilityLabel="Carregando a alimentação" />
+      <Tela aoAtualizar={() => setVersao((v) => v + 1)} titulo="Alimentação">
+        <Esqueleto rotulo="Carregando a alimentação" />
       </Tela>
     );
   }
@@ -136,7 +136,7 @@ export default function Alimentacao() {
   const proporcao = meta ? Math.min(1, consumo / meta) : 0;
 
   return (
-    <Tela titulo="Alimentação" subtitulo="Plano e refeições de hoje.">
+    <Tela aoAtualizar={() => setVersao((v) => v + 1)} titulo="Alimentação" subtitulo="Plano e refeições de hoje.">
       {aviso && <Alerta tipo={aviso.tipo} titulo={aviso.titulo} mensagem={aviso.mensagem} />}
 
       {plano && !editandoPlano && (
@@ -166,8 +166,7 @@ export default function Alimentacao() {
           <Botao titulo="Criar plano" onPress={abrirPlano} />
         </Cartao>
       )}
-      {editandoPlano && (
-        <Cartao titulo="Plano alimentar">
+      <Gaveta aberta={editandoPlano} titulo="Plano alimentar" aoFechar={() => setEditandoPlano(false)}>
           <Campo rotulo="Alimento" value={p.alimento} onChangeText={(t) => setP({ ...p, alimento: t })} />
           <Campo rotulo="Meta diária (g)" keyboardType="decimal-pad" value={p.meta} onChangeText={(t) => setP({ ...p, meta: t })} />
           <Campo
@@ -179,8 +178,7 @@ export default function Alimentacao() {
           <Campo rotulo="Refeições por dia" keyboardType="number-pad" value={p.refeicoes} onChangeText={(t) => setP({ ...p, refeicoes: t })} />
           <Botao titulo="Salvar plano" onPress={() => void salvarPlano()} />
           <Botao titulo="Cancelar" variante="texto" onPress={() => setEditandoPlano(false)} />
-        </Cartao>
-      )}
+      </Gaveta>
 
       <Cartao titulo="Registrar refeição">
         <Campo rotulo="Alimento da refeição" value={r.alimento} onChangeText={(t) => setR({ ...r, alimento: t })} />
@@ -192,7 +190,7 @@ export default function Alimentacao() {
 
       <Texto variante="titulo2">Refeições de hoje</Texto>
       {(dia?.refeicoes ?? []).length === 0 ? (
-        <Texto cor={cores.textoSecundario}>Nenhuma refeição registrada hoje.</Texto>
+        <Vazio icone="bowl-mix-outline" titulo="Nenhuma refeição registrada hoje." />
       ) : (
         dia!.refeicoes!.map((x) => (
           <View key={x.id} style={estilos.refeicao}>

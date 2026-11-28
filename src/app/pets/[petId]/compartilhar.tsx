@@ -1,9 +1,9 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, Share, View } from 'react-native';
+import { Pressable, Share, View } from 'react-native';
 import { api } from '../../../api/cliente';
 import type { components } from '../../../api/esquema';
-import { Alerta, Botao, Campo, Cartao, Opcoes, Tela, Texto } from '../../../componentes';
+import { Alerta, Botao, Campo, Cartao, Esqueleto, Opcoes, Tela, Texto } from '../../../componentes';
 import { ESCOPOS, VALIDADES, dataExpiracao, problemaNoCompartilhamento, rotuloEscopo } from '../../../pets/compartilhar';
 import type { Escopo } from '../../../pets/compartilhar';
 import { mensagemDaApi } from '../../../pets/erros';
@@ -96,7 +96,7 @@ export default function Compartilhar() {
   }
 
   return (
-    <Tela titulo="Compartilhar perfil" subtitulo="Escolha com quem e o que mostrar.">
+    <Tela aoAtualizar={() => setVersao((v) => v + 1)} titulo="Compartilhar perfil" subtitulo="Escolha com quem e o que mostrar.">
       {aviso && <Alerta tipo={aviso.tipo} titulo={aviso.titulo} mensagem={aviso.mensagem} />}
       {link && <Botao titulo="Enviar o link" variante="secundaria" onPress={() => void Share.share({ message: link })} />}
 
@@ -150,7 +150,7 @@ export default function Compartilhar() {
 
       <Texto variante="titulo2">Compartilhamentos</Texto>
       {lista === null ? (
-        <ActivityIndicator color={cores.destaque} accessibilityLabel="Carregando os compartilhamentos" />
+        <Esqueleto rotulo="Carregando os compartilhamentos" />
       ) : lista.length === 0 ? (
         <Texto cor={cores.textoSecundario}>O perfil ainda não foi compartilhado.</Texto>
       ) : (

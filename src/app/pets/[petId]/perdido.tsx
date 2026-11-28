@@ -1,9 +1,9 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Linking, Share, View } from 'react-native';
+import { Linking, Share, View } from 'react-native';
 import { api } from '../../../api/cliente';
 import type { components } from '../../../api/esquema';
-import { Alerta, Botao, Campo, Tela, Texto } from '../../../componentes';
+import { Alerta, Botao, Campo, Esqueleto, Tela, Texto } from '../../../componentes';
 import { mensagemDaApi } from '../../../pets/erros';
 import { cores, coresSuaves, espaco } from '../../../tema/tokens';
 import { criarEstilos } from '../../../tema/estilos';
@@ -60,7 +60,7 @@ export default function PetPerdido() {
   if (!aviso) {
     return (
       <Tela titulo="Pet perdido">
-        <ActivityIndicator color={cores.destaque} accessibilityLabel="Carregando" />
+        <Esqueleto rotulo="Carregando" />
       </Tela>
     );
   }

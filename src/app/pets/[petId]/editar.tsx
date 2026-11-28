@@ -1,14 +1,12 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator } from 'react-native';
 import { api } from '../../../api/cliente';
-import { Alerta, Botao, Tela } from '../../../componentes';
+import { Alerta, Botao, Esqueleto, Tela } from '../../../componentes';
 import { ArquivarPet } from '../../../pets/ArquivarPet';
 import { mensagemDaApi } from '../../../pets/erros';
 import { FormularioPet } from '../../../pets/FormularioPet';
 import { dataBr } from '../../../pets/formulario';
 import type { ValoresPet } from '../../../pets/formulario';
-import { cores } from '../../../tema/tokens';
 
 /** Edição do pet (UC-04) pelos responsáveis. */
 export default function EditarPet() {
@@ -60,7 +58,7 @@ export default function EditarPet() {
   if (!inicial) {
     return (
       <Tela titulo="Editar pet">
-        <ActivityIndicator color={cores.destaque} accessibilityLabel="Carregando o pet" />
+        <Esqueleto rotulo="Carregando o pet" />
       </Tela>
     );
   }

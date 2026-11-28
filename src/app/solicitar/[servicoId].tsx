@@ -1,10 +1,10 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { horaBrasilia, proximosDias, rotuloDia } from '../../agendamento/solicitar';
 import { api } from '../../api/cliente';
 import type { components } from '../../api/esquema';
-import { Alerta, Botao, Campo, Tela, Texto } from '../../componentes';
+import { Alerta, Botao, Campo, Esqueleto, Tela, Texto } from '../../componentes';
 import { hojeBrasilia } from '../../pets/datas';
 import { mensagemDaApi } from '../../pets/erros';
 import { alvoToqueMinimo, cores, espaco, raio } from '../../tema/tokens';
@@ -104,7 +104,7 @@ export default function SolicitarAgendamento() {
 
   if (enviada) {
     return (
-      <Tela titulo="Solicitação enviada">
+      <Tela aoAtualizar={() => setVersao((v) => v + 1)} titulo="Solicitação enviada">
         <Alerta
           tipo="sucesso"
           titulo="Pedido enviado à empresa"
@@ -117,12 +117,12 @@ export default function SolicitarAgendamento() {
   }
 
   return (
-    <Tela titulo={`Agendar ${servico ?? 'serviço'}`} subtitulo={empresa}>
+    <Tela aoAtualizar={() => setVersao((v) => v + 1)} titulo={`Agendar ${servico ?? 'serviço'}`} subtitulo={empresa}>
       {erro && <Alerta tipo="erro" titulo="Solicitação não enviada" mensagem={erro} />}
 
       <Texto variante="titulo2">Pet</Texto>
       {pets === null ? (
-        <ActivityIndicator color={cores.destaque} accessibilityLabel="Carregando os pets" />
+        <Esqueleto rotulo="Carregando os pets" />
       ) : pets.length === 0 ? (
         <Alerta tipo="info" titulo="Cadastre um pet primeiro" mensagem="A solicitação é sempre para um dos seus pets." />
       ) : (
@@ -144,7 +144,7 @@ export default function SolicitarAgendamento() {
         <>
           <Texto variante="titulo2">Horário</Texto>
           {horarios === null ? (
-            <ActivityIndicator color={cores.destaque} accessibilityLabel="Buscando horários" />
+            <Esqueleto rotulo="Buscando horários" />
           ) : horarios.length === 0 ? (
             <Texto cor={cores.textoSecundario}>Nenhum horário livre neste dia. Escolha outro dia.</Texto>
           ) : (

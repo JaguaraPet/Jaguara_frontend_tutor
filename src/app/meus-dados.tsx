@@ -1,10 +1,8 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator } from 'react-native';
 import { api } from '../api/cliente';
 import type { components } from '../api/esquema';
-import { Alerta, Botao, Campo, Cartao, Tela } from '../componentes';
+import { Alerta, Botao, Campo, Cartao, Esqueleto, Tela } from '../componentes';
 import { mensagemDaApi } from '../pets/erros';
-import { cores } from '../tema/tokens';
 
 type Conta = components['schemas']['MinhaConta'];
 
@@ -47,7 +45,7 @@ export default function MeusDados() {
   return (
     <Tela titulo="Meus dados" subtitulo="Como você aparece para a família e as clínicas.">
       {!conta ? (
-        <ActivityIndicator color={cores.destaque} accessibilityLabel="Carregando seus dados" />
+        <Esqueleto rotulo="Carregando seus dados" />
       ) : (
         <Cartao>
           {aviso && <Alerta tipo={aviso.tipo} titulo={aviso.titulo} mensagem={aviso.mensagem} />}

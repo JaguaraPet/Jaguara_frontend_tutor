@@ -1,14 +1,14 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { openAuthSessionAsync } from 'expo-web-browser';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+
 import { avisoDoRetorno, RETORNO } from '../agenda/calendario';
 import type { Aviso } from '../agenda/calendario';
 import { api } from '../api/cliente';
 import type { components } from '../api/esquema';
-import { Alerta, Botao, Cartao, Opcoes, Tela, Texto } from '../componentes';
+import { Alerta, Botao, Cartao, Confirmacao, Esqueleto, Opcoes, Tela, Texto } from '../componentes';
 import { mensagemDaApi } from '../pets/erros';
-import { cores, espaco } from '../tema/tokens';
+import { cores } from '../tema/tokens';
 
 type Pet = components['schemas']['Pet'];
 type Situacao = { provedor?: string; conta?: string; autorizado?: boolean; ultimaSincronizacao?: string } | null;
@@ -89,10 +89,10 @@ export default function Calendario() {
   }
 
   return (
-    <Tela titulo="Google Agenda" subtitulo="Traga para a agenda do pet os compromissos dos próximos 30 dias.">
+    <Tela aoAtualizar={() => setVersao((v) => v + 1)} titulo="Google Agenda" subtitulo="Traga para a agenda do pet os compromissos dos próximos 30 dias.">
       {aviso && <Alerta tipo={aviso.tipo} titulo={aviso.titulo} mensagem={aviso.mensagem} />}
       {situacao === undefined ? (
-        <ActivityIndicator color={cores.destaque} accessibilityLabel="Carregando a conexão" />
+        <Esqueleto rotulo="Carregando a conexão" />
       ) : !situacao?.autorizado ? (
         <Cartao titulo="Não conectado" subtitulo="O Jaguara só lê a sua agenda; nada é alterado no Google.">
           <Botao titulo="Conectar Google Agenda" larguraTotal carregando={ocupado} onPress={() => void conectar()} />
@@ -112,21 +112,18 @@ export default function Calendario() {
           ) : (
             <Botao titulo="Sincronizar agora" larguraTotal carregando={ocupado} onPress={() => void sincronizar()} />
           )}
-          {desconectar ? (
-            <View style={estilos.acoes}>
-              <Botao titulo="Confirmar desconexão" variante="perigo" onPress={() => void confirmarDesconexao()} />
-              <Botao titulo="Manter" variante="texto" onPress={() => setDesconectar(false)} />
-            </View>
-          ) : (
-            <Botao titulo="Desconectar" variante="texto" onPress={() => setDesconectar(true)} />
-          )}
+          <Botao titulo="Desconectar" variante="texto" onPress={() => setDesconectar(true)} />
+          <Confirmacao
+            aberta={desconectar}
+            titulo="Desconectar o Google Agenda?"
+            mensagem="Os compromissos trazidos do Google saem da agenda do pet."
+            confirmar="Confirmar desconexão"
+            aoConfirmar={() => void confirmarDesconexao()}
+            aoCancelar={() => setDesconectar(false)}
+          />
         </Cartao>
       )}
       <Botao titulo="Voltar para a agenda" variante="texto" onPress={() => router.replace('/agenda')} />
     </Tela>
   );
 }
-
-const estilos = StyleSheet.create({
-  acoes: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco.sm },
-});
