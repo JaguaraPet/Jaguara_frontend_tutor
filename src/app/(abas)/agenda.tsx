@@ -4,11 +4,12 @@ import { StyleSheet, View } from 'react-native';
 import { TIPOS_EVENTO, horaDe, porDia, rotuloDoDia } from '../../agenda/agenda';
 import { api } from '../../api/cliente';
 import type { components } from '../../api/esquema';
-import { Alerta, Botao, Cartao, Confirmacao, Esqueleto, Icone, Opcoes, Tela, Texto, Vazio } from '../../componentes';
+import { Alerta, Botao, Cartao, Confirmacao, Esqueleto, Icone, Tela, Texto, Vazio } from '../../componentes';
+import { EscolhaDePet } from '../../pets/EscolhaDePet';
 import { cores, espaco } from '../../tema/tokens';
 
 type Pet = components['schemas']['Pet'];
-type Evento = components['schemas']['Evento'];
+type Evento = components['schemas']['Evento'] & { petNome?: string; petDoEvento?: string };
 
 const rotuloTipo = (t: string) => TIPOS_EVENTO.find((x) => x.valor === t)?.rotulo ?? t;
 
@@ -25,7 +26,6 @@ export default function Agenda() {
     void api.GET('/pets').then(({ data }) => {
       const ativos = (data?.itens ?? []).filter((p) => p.status === 'ATIVO');
       setPets(ativos);
-      setPetId((atual) => atual || ativos[0]?.id || '');
     });
   }, []);
 
@@ -33,15 +33,27 @@ export default function Agenda() {
   useFocusEffect(useCallback(() => setVersao((v) => v + 1), []));
 
   useEffect(() => {
-    if (!petId) return;
+    if (pets === null) return;
     let ativo = true;
-    void api.GET('/pets/{petId}/eventos', { params: { path: { petId } } }).then(({ data }) => {
-      if (ativo) setEventos(data ?? []);
+    // "Todos": junta a agenda de cada pet, com o nome do pet em cada compromisso.
+    const escolhidos = petId ? pets.filter((p) => p.id === petId) : pets;
+    void Promise.all(
+      escolhidos.map((p) =>
+        api
+          .GET('/pets/{petId}/eventos', { params: { path: { petId: p.id! } } })
+          .then(({ data }) => (data ?? []).map((e) => ({ ...e, petNome: p.nome, petDoEvento: p.id! }))),
+      ),
+    ).then((listas) => {
+      if (!ativo) return;
+      setEventos(listas.flat().sort((a, b) => a.dataHoraInicio.localeCompare(b.dataHoraInicio)));
     });
     return () => {
       ativo = false;
     };
-  }, [petId, versao]);
+  }, [petId, pets, versao]);
+
+  // Com mais de um pet e nenhum escolhido, a lista junta todos e mostra de quem é cada compromisso.
+  const todos = !petId && (pets?.length ?? 0) > 1;
 
   async function confirmar(e: Evento) {
     if (!e.id) return;
@@ -81,11 +93,12 @@ export default function Agenda() {
   return (
     <Tela aoAtualizar={() => setVersao((v) => v + 1)} titulo="Agenda" subtitulo="Próximos 30 dias.">
       {pets.length > 1 && (
-        <Opcoes
-          rotulo="Pet"
-          opcoes={pets.map((p) => ({ valor: p.id!, rotulo: p.nome }))}
-          valor={petId}
+        <EscolhaDePet
+          pets={pets.map((p) => ({ id: p.id!, nome: p.nome, especie: p.especie, fotoUrl: p.fotoUrl }))}
+          petId={petId}
+          pergunta="Ver a agenda de qual pet?"
           aoMudar={(id) => {
+            if (id === petId) return;
             setPetId(id);
             setEventos(null);
           }}
@@ -94,7 +107,8 @@ export default function Agenda() {
       <Botao
         titulo="Novo evento"
         larguraTotal
-        onPress={() => router.push({ pathname: '/eventos/novo', params: { petId } })}
+        // Sem pet escolhido ("Todos"), o evento novo vai para o primeiro pet; a tela mostra de quem é.
+        onPress={() => router.push({ pathname: '/eventos/novo', params: { petId: petId || pets[0].id! } })}
       />
       <Botao titulo="Google Agenda" variante="secundaria" larguraTotal onPress={() => router.push('/calendario')} />
       {aviso && <Alerta tipo="erro" titulo={aviso} />}
@@ -121,7 +135,11 @@ export default function Agenda() {
               <Cartao
                 key={`${e.origem}-${e.id}`}
                 titulo={`${horaDe(e.dataHoraInicio)} · ${e.titulo}`}
-                subtitulo={[rotuloTipo(e.tipo), e.origem === 'AGENDAMENTO' ? e.local ?? 'Agendamento com empresa' : e.local]
+                subtitulo={[
+                  todos ? e.petNome : null,
+                  rotuloTipo(e.tipo),
+                  e.origem === 'AGENDAMENTO' ? e.local ?? 'Agendamento com empresa' : e.local,
+                ]
                   .filter(Boolean)
                   .join(' · ')}
                 aoTocar={
@@ -129,7 +147,7 @@ export default function Agenda() {
                     ? () =>
                         router.push({
                           pathname: '/eventos/[eventoId]',
-                          params: { eventoId: e.id!, petId, inicio: e.dataHoraInicio },
+                          params: { eventoId: e.id!, petId: e.petDoEvento ?? petId, inicio: e.dataHoraInicio },
                         })
                     : undefined
                 }

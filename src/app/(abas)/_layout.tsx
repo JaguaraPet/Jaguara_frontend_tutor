@@ -7,19 +7,12 @@ import { temTermoPendente } from '../../privacidade/termos';
 import { useUsuario } from '../../sessao/useUsuario';
 import { familiaPorPeso } from '../../tema/fontes';
 import { Dock, DentroDaDock } from '../../componentes/Dock';
+import { ABAS } from '../../navegacao/abas';
 import { cores } from '../../tema/tokens';
 
 type NomeIcone = ComponentProps<typeof MaterialCommunityIcons>['name'];
 
-/** Abas do app do tutor (UX-01, seção 3). */
-const abas: { nome: string; titulo: string; icone: NomeIcone }[] = [
-  { nome: 'index', titulo: 'Início', icone: 'home' },
-  { nome: 'pets', titulo: 'Pets', icone: 'paw' },
-  { nome: 'agenda', titulo: 'Agenda', icone: 'calendar-month' },
-  { nome: 'servicos', titulo: 'Serviços', icone: 'storefront' },
-  { nome: 'perfil', titulo: 'Perfil', icone: 'account-circle' },
-];
-
+const abas = ABAS;
 const ICONES = Object.fromEntries(abas.map((a) => [a.nome, a.icone]));
 
 /** As abas exigem login: sem sessão, o tutor vai para as boas-vindas. */

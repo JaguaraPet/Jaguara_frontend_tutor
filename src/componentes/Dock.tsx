@@ -15,25 +15,79 @@ type NomeIcone = ComponentProps<typeof MaterialCommunityIcons>['name'];
 export const DentroDaDock = createContext(false);
 export const useDentroDaDock = () => useContext(DentroDaDock);
 
+/**
+ * Telas fora das abas que também mostram a dock (DockGlobal): ganham o espaço no fim da rolagem,
+ * mas continuam com o voltar (diferente das abas, que são o começo da navegação).
+ */
+export const ComDockGlobal = createContext(false);
+export const useComDockGlobal = () => useContext(ComDockGlobal);
+
 /** Altura da dock somada à margem de baixo, para o espaço no fim das telas. */
 export const ESPACO_DA_DOCK = 104;
 
 /** "#FAF6EC" -> "#FAF6ECE0" (88% opaca), para o vidro. */
 const translucida = (cor: string) => (/^#[0-9a-f]{6}$/i.test(cor) ? `${cor}E0` : cor);
 
+/** Uma aba da dock: nome da rota, título e ícone. */
+export interface AbaDaDock {
+  chave: string;
+  titulo: string;
+  icone: NomeIcone;
+}
+
 /**
  * Dock das abas: uma barra flutuante de vidro, com cantos arredondados e sombra, acima da borda
  * da tela. A aba ativa ganha uma pílula que desliza até ela. Cada aba mostra ícone e nome.
  */
 export function Dock({ state, descriptors, emitter, navigateToTab, icones }: BottomTabBarProps & { icones: Record<string, NomeIcone> }) {
+  const abas = state.routes.map((rota) => {
+    const { options } = descriptors[rota.key];
+    return {
+      chave: rota.key,
+      titulo: typeof options.title === 'string' ? options.title : rota.name,
+      icone: icones[rota.name] ?? ('circle-outline' as NomeIcone),
+      rotuloAcessivel: options.tabBarAccessibilityLabel,
+    };
+  });
+  return (
+    <DockVisual
+      abas={abas}
+      ativa={state.index}
+      aoTocar={(i) => {
+        const rota = state.routes[i];
+        const evento = emitter.emit({ type: 'tabPress', target: rota.key, canPreventDefault: true });
+        if (state.index !== i && !evento.defaultPrevented) navigateToTab(rota.key);
+      }}
+      aoSegurar={(i) => emitter.emit({ type: 'tabLongPress', target: state.routes[i].key })}
+    />
+  );
+}
+
+/**
+ * O desenho da dock, sem depender das abas: as abas usam com a navegação delas e as outras telas
+ * (DockGlobal) com a aba da seção em que a pessoa está.
+ */
+export function DockVisual({
+  abas,
+  ativa,
+  aoTocar,
+  aoSegurar,
+}: {
+  abas: (AbaDaDock & { rotuloAcessivel?: string })[];
+  /** Índice da aba destacada; -1 para nenhuma. */
+  ativa: number;
+  aoTocar: (indice: number) => void;
+  aoSegurar?: (indice: number) => void;
+}) {
   const margem = useContext(SafeAreaInsetsContext)?.bottom ?? 0;
   const [largura, setLargura] = useState(0);
-  const [posicao] = useState(() => new Animated.Value(state.index));
-  const quantidade = state.routes.length;
+  const [posicao] = useState(() => new Animated.Value(Math.max(ativa, 0)));
+  const quantidade = abas.length;
 
   useEffect(() => {
-    Animated.spring(posicao, { toValue: state.index, useNativeDriver: true, friction: 9, tension: 80 }).start();
-  }, [state.index, posicao]);
+    if (ativa < 0) return;
+    Animated.spring(posicao, { toValue: ativa, useNativeDriver: true, friction: 9, tension: 80 }).start();
+  }, [ativa, posicao]);
 
   const larguraDaAba = largura / quantidade;
 
@@ -45,7 +99,7 @@ export function Dock({ state, descriptors, emitter, navigateToTab, icones }: Bot
         // A largura útil desconta o respiro (4 de cada lado) e a borda (1 de cada lado).
         onLayout={(e) => setLargura(e.nativeEvent.layout.width - 10)}
       >
-        {largura > 0 && (
+        {largura > 0 && ativa >= 0 && (
           <Animated.View
             pointerEvents="none"
             style={[
@@ -59,34 +113,28 @@ export function Dock({ state, descriptors, emitter, navigateToTab, icones }: Bot
             ]}
           />
         )}
-        {state.routes.map((rota, i) => {
-          const { options } = descriptors[rota.key];
-          const ativa = state.index === i;
-          const titulo = typeof options.title === 'string' ? options.title : rota.name;
-          const icone = icones[rota.name] ?? 'circle-outline';
+        {abas.map((aba, i) => {
+          const eAtiva = ativa === i;
           return (
             <Pressable
-              key={rota.key}
+              key={aba.chave}
               accessibilityRole="tab"
-              accessibilityState={{ selected: ativa }}
-              accessibilityLabel={options.tabBarAccessibilityLabel ?? titulo}
-              onPress={() => {
-                const evento = emitter.emit({ type: 'tabPress', target: rota.key, canPreventDefault: true });
-                if (!ativa && !evento.defaultPrevented) navigateToTab(rota.key);
-              }}
-              onLongPress={() => emitter.emit({ type: 'tabLongPress', target: rota.key })}
+              accessibilityState={{ selected: eAtiva }}
+              accessibilityLabel={aba.rotuloAcessivel ?? aba.titulo}
+              onPress={() => aoTocar(i)}
+              onLongPress={aoSegurar ? () => aoSegurar(i) : undefined}
               style={({ pressed }) => [estilos.aba, pressed && { transform: [{ scale: 0.94 }] }]}
             >
               <MaterialCommunityIcons
-                name={ativa ? icone : (`${icone}-outline` as NomeIcone)}
+                name={eAtiva ? aba.icone : (`${aba.icone}-outline` as NomeIcone)}
                 size={24}
-                color={ativa ? cores.destaque : cores.textoSecundario}
+                color={eAtiva ? cores.destaque : cores.textoSecundario}
               />
               <Texto
                 numberOfLines={1}
-                style={[estilos.rotulo, { color: ativa ? cores.texto : cores.textoSecundario, fontFamily: familiaPorPeso(ativa ? '700' : '600') }]}
+                style={[estilos.rotulo, { color: eAtiva ? cores.texto : cores.textoSecundario, fontFamily: familiaPorPeso(eAtiva ? '700' : '600') }]}
               >
-                {titulo}
+                {aba.titulo}
               </Texto>
             </Pressable>
           );

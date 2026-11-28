@@ -106,7 +106,7 @@ describe('PANTERA e assistente virtual no app (UC-43)', () => {
     expect(screen.queryByRole('button', { name: SUGESTOES[0] })).toBeNull();
   });
 
-  it('deve abrir a conversa do pet escolhido e trocar ao escolher outro', async () => {
+  it('deve abrir a conversa sobre todos os pets e trocar para um pet escolhido', async () => {
     const pets = [
       { id: 'p1', nome: 'Bento', status: 'ATIVO' },
       { id: 'p2', nome: 'Luna', status: 'ATIVO' },
@@ -118,7 +118,8 @@ describe('PANTERA e assistente virtual no app (UC-43)', () => {
         : resposta([{ id: 'm0', conteudo: '**Olá!** Sou o assistente.', remetenteId: null, dataHoraEnvio: '2026-11-21T12:00:00Z' }])) as never);
     await render(<Assistente />);
     expect(await screen.findByText('Olá! Sou o assistente.')).toBeOnTheScreen();
-    expect(post).toHaveBeenCalledWith('/conversas', { body: { tipo: 'ASSISTENTE_VIRTUAL', petId: 'p1' } });
+    // Começa em "Todos": a conversa sem pet, em que a Pantera recebe o contexto de cada um.
+    expect(post).toHaveBeenCalledWith('/conversas', { body: { tipo: 'ASSISTENTE_VIRTUAL' } });
     await fireEvent.press(screen.getByRole('radio', { name: 'Luna' }));
     expect(await screen.findByText('Olá! Sou o assistente.')).toBeOnTheScreen();
     expect(post).toHaveBeenLastCalledWith('/conversas', { body: { tipo: 'ASSISTENTE_VIRTUAL', petId: 'p2' } });

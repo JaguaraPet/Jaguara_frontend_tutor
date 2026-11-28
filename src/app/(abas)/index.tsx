@@ -2,6 +2,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Animated, PanResponder, Pressable, View } from 'react-native';
 import { api } from '../../api/cliente';
+import { destinoDaPantera, usePlanoPantera } from '../../assistente/usePlanoPantera';
 import { AvaliarAtendimentos } from '../../avaliacao/AvaliarAtendimentos';
 import { Comemoracoes } from '../../pets/Comemoracoes';
 import { EscolhaDePet } from '../../pets/EscolhaDePet';
@@ -178,6 +179,7 @@ export default function Inicio() {
   const [petId, setPetId] = useState<string>('');
   const [versao, setVersao] = useState(0);
   const [mais, setMais] = useState(false);
+  const temPantera = usePlanoPantera();
   const [nomeConta, setNomeConta] = useState('');
 
   useEffect(() => {
@@ -280,10 +282,12 @@ export default function Inicio() {
             </Pressable>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Pantera, a assistente virtual"
-              onPress={() => router.push('/assistente')}
+              accessibilityLabel={
+                temPantera === false ? 'Pantera, a assistente com IA: conhecer o plano' : 'Pantera, a assistente com IA'
+              }
+              onPress={() => router.push(destinoDaPantera(temPantera))}
               hitSlop={4}
-              style={({ pressed }) => [estilos.pilulaBotao, pressed && { backgroundColor: cores.superficie }]}
+              style={({ pressed }) => [estilos.pilulaBotao, estilos.pilulaPantera, pressed && { backgroundColor: cores.superficie }]}
             >
               <IconePantera tamanho={22} cor={cores.texto} />
             </Pressable>
@@ -578,6 +582,8 @@ const estilos = criarEstilos(() => ({
     elevation: 2,
   },
   pilulaBotao: { width: 44, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  // A Pantera tem o "IA" ao lado da pata: a pílula dela é um pouco mais larga.
+  pilulaPantera: { width: 'auto', paddingHorizontal: 10 },
   menu: {
     minWidth: 240,
     padding: espaco.md,

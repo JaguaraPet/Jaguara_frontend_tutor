@@ -2,8 +2,9 @@ import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { api } from '../api/cliente';
+import { EscolhaDePet } from '../pets/EscolhaDePet';
 import type { components } from '../api/esquema';
-import { Alerta, Botao, Compositor, Esqueleto, Opcoes, Tela, Texto } from '../componentes';
+import { Alerta, Botao, Compositor, Esqueleto, Tela, Texto } from '../componentes';
 import { useUsuario } from '../sessao/useUsuario';
 import { cores, espaco, raio } from '../tema/tokens';
 import { criarEstilos } from '../tema/estilos';
@@ -63,7 +64,6 @@ export default function Assistente() {
     void api.GET('/pets').then(({ data }) => {
       const ativos = (data?.itens ?? []).filter((p) => p.status === 'ATIVO');
       setPets(ativos);
-      setPetId((atual) => atual || ativos[0]?.id || '');
     });
   }, []);
 
@@ -71,11 +71,17 @@ export default function Assistente() {
     if (pets === null) return;
     montado.current = true;
     void (async () => {
+      // "Todos" é a conversa sem pet escolhido: a Pantera recebe o contexto de cada pet.
+      const doPet = petId ? { petId } : {};
       const { data, error, response } = await api.POST('/conversas', {
-        body: { tipo: 'ASSISTENTE_VIRTUAL', ...(petId ? { petId } : {}) },
+        body: { tipo: 'ASSISTENTE_VIRTUAL', ...doPet },
       });
       if (!montado.current) return;
-      if (response.status === 402) return setEstado({ tipo: 'sem-plano' });
+      // Quem não assina vai direto conhecer o plano (a Pantera aparece para todos).
+      if (response.status === 402) {
+        router.replace('/pantera');
+        return setEstado({ tipo: 'sem-plano' });
+      }
       if (error || !data?.id) return setEstado({ tipo: 'erro', mensagem: 'Não deu para abrir a Pantera agora.' });
       const historico = await api.GET('/conversas/{conversaId}/mensagens', {
         params: { path: { conversaId: data.id } },
@@ -159,11 +165,12 @@ export default function Assistente() {
       }
     >
       {pets && pets.length > 1 && (
-        <Opcoes
-          rotulo="Sobre qual pet"
-          opcoes={pets.map((p) => ({ valor: p.id!, rotulo: p.nome }))}
-          valor={petId}
+        <EscolhaDePet
+          pets={pets.map((p) => ({ id: p.id!, nome: p.nome, especie: p.especie, fotoUrl: p.fotoUrl }))}
+          petId={petId}
+          pergunta="Conversar sobre qual pet?"
           aoMudar={(id) => {
+            if (id === petId) return;
             setPetId(id);
             setEstado({ tipo: 'carregando' });
             setMensagens([]);
