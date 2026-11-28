@@ -1,0 +1,19 @@
+# DS-03 e DS-05: a empresa aceita pela API (como na web) e o tutor paga com PIX pelo app.
+appId: ${APP_ID}
+name: Tutor paga o agendamento aceito com PIX
+---
+- runScript:
+    file: scripts/aceitar-solicitacao.js
+    env:
+      API: ${API}
+      EMAIL_EMPRESA: ${EMAIL_EMPRESA}
+      SENHA: ${SENHA}
+- assertTrue: ${output.aceitas > 0}
+- runFlow: comum/entrar.yaml
+- tapOn: "Minhas solicitações"
+- tapOn: "Banho.*"
+- tapOn: "Pagar"
+- tapOn: "PIX"
+- tapOn: "Gerar código PIX"
+- assertVisible: "Pague com PIX"
+- assertVisible: "Aguardando o banco"

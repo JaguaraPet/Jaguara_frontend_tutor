@@ -1,0 +1,21 @@
+# DS-01 · Login (UC-02): senha errada avisa sem dizer qual campo errou; a certa abre as abas.
+appId: ${APP_ID}
+name: Tutor entra no app
+---
+- launchApp:
+    clearState: true
+- tapOn: "Entrar"
+- tapOn: "E-mail"
+- inputText: ${EMAIL}
+- tapOn: "Senha"
+- inputText: "SenhaErrada1"
+- hideKeyboard
+- tapOn:
+    text: "Entrar"
+    index: 1
+- assertVisible: "E-mail ou senha incorretos."
+- runFlow: comum/entrar.yaml
+- assertVisible: "Pets"
+- assertVisible: "Agenda"
+- assertVisible: "Serviços"
+- assertVisible: "Perfil"

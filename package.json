@@ -15,6 +15,7 @@
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
     "test": "jest",
+    "test:e2e": "maestro test .maestro",
     "api:gerar": "openapi-typescript api/openapi.yaml -o src/api/esquema.ts",
     "api:contrato": "node -e \"fetch('https://raw.githubusercontent.com/JaguaraPet/Jaguara_doc/main/docs/03-arquitetura/api/openapi.yaml').then(r=>r.text()).then(t=>require('fs').writeFileSync('api/openapi.yaml',t))\""
   },

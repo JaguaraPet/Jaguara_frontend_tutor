@@ -1,0 +1,21 @@
+# UC-04 e UC-12: lista de pets, perfil do Thor e registro de vacina com a data de hoje.
+appId: ${APP_ID}
+name: Tutor registra vacina do pet
+---
+- runFlow: comum/entrar.yaml
+- tapOn: "Pets"
+- tapOn: "Abrir o perfil de Thor"
+- assertVisible: "Thor"
+- scrollUntilVisible:
+    element: "Vacinas"
+- tapOn: "Vacinas"
+- tapOn: "Registrar vacina"
+- tapOn: "Vacina"
+- inputText: "Antirrábica"
+- tapOn: "Quem aplicou"
+- inputText: "Dra. Júlia Andrade"
+- hideKeyboard
+- scrollUntilVisible:
+    element: "Salvar vacina"
+- tapOn: "Salvar vacina"
+- assertVisible: "Antirrábica"
