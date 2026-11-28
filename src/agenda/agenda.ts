@@ -100,3 +100,24 @@ export function montarEvento(
     },
   };
 }
+
+/** Valores do formulário a partir de um evento salvo, para alterar (UC-10). */
+export function valoresDoEvento(e: {
+  titulo: string;
+  tipo: TipoEvento;
+  dataHoraInicio: string;
+  dataHoraFim?: string;
+  local?: string;
+  descricao?: string;
+}): ValoresEvento {
+  const [ano, mes, dia] = diaDe(e.dataHoraInicio).split('-');
+  return {
+    titulo: e.titulo,
+    tipo: e.tipo,
+    data: `${dia}/${mes}/${ano}`,
+    inicio: horaDe(e.dataHoraInicio),
+    fim: e.dataHoraFim ? horaDe(e.dataHoraFim) : '',
+    local: e.local ?? '',
+    descricao: e.descricao ?? '',
+  };
+}

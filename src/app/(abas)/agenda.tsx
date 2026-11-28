@@ -129,6 +129,16 @@ export default function Agenda() {
                 subtitulo={[rotuloTipo(e.tipo), e.origem === 'AGENDAMENTO' ? e.local ?? 'Agendamento com empresa' : e.local]
                   .filter(Boolean)
                   .join(' · ')}
+                aoTocar={
+                  e.origem === 'MANUAL'
+                    ? () =>
+                        router.push({
+                          pathname: '/eventos/[eventoId]',
+                          params: { eventoId: e.id!, petId, inicio: e.dataHoraInicio },
+                        })
+                    : undefined
+                }
+                rotuloAcessivel={e.origem === 'MANUAL' ? `Alterar ${e.titulo}` : undefined}
               >
                 {e.descricao ? <Texto>{e.descricao}</Texto> : null}
                 {e.origem === 'AGENDAMENTO' && new Date(e.dataHoraInicio) > new Date() &&
