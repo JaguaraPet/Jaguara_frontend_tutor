@@ -1,16 +1,16 @@
 import { getDocumentAsync } from 'expo-document-picker';
 import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { api } from '../../../api/cliente';
 import type { components } from '../../../api/esquema';
-import { Alerta, Botao, Campo, Cartao, Opcoes, Tela, Texto } from '../../../componentes';
+import { Alerta, Botao, Campo, Cartao, Confirmacao, Esqueleto, Opcoes, Tela, Texto, Vazio } from '../../../componentes';
 import { mensagemDaApi } from '../../../pets/erros';
 import { dataBr } from '../../../pets/formulario';
 import { abrirDocumento } from '../../../saude/arquivos';
 import { enviarDocumento } from '../../../saude/envio';
 import type { ArquivoEscolhido } from '../../../saude/envio';
-import { cores, espaco } from '../../../tema/tokens';
+import { espaco } from '../../../tema/tokens';
 
 type Documento = components['schemas']['Documento'];
 type Tipo = components['schemas']['TipoDocumento'];
@@ -87,17 +87,16 @@ export default function Documentos() {
   }
 
   return (
-    <Tela titulo="Documentos" subtitulo="Laudos, receitas e outros arquivos do pet.">
+    <Tela aoAtualizar={() => setVersao((n) => n + 1)} titulo="Documentos" subtitulo="Laudos, receitas e outros arquivos do pet.">
       {aviso && <Alerta tipo={aviso.tipo} titulo={aviso.titulo} mensagem={aviso.mensagem} />}
-      {excluindo && (
-        <>
-          <Alerta tipo="alerta" titulo={`Excluir "${excluindo.titulo}"?`} />
-          <View style={estilos.acoes}>
-            <Botao titulo="Excluir" variante="perigo" onPress={() => void excluir()} />
-            <Botao titulo="Cancelar" variante="texto" onPress={() => setExcluindo(null)} />
-          </View>
-        </>
-      )}
+      <Confirmacao
+        aberta={!!excluindo}
+        titulo={`Excluir "${excluindo?.titulo ?? ''}"?`}
+        confirmar="Excluir"
+        cancelar="Cancelar"
+        aoConfirmar={() => void excluir()}
+        aoCancelar={() => setExcluindo(null)}
+      />
 
       <Cartao titulo="Enviar documento" subtitulo="PDF ou foto, até 10 MB.">
         <Botao
@@ -114,9 +113,9 @@ export default function Documentos() {
       </Cartao>
 
       {lista === null ? (
-        <ActivityIndicator color={cores.destaque} accessibilityLabel="Carregando os documentos" />
+        <Esqueleto rotulo="Carregando os documentos" />
       ) : lista.length === 0 ? (
-        <Texto cor={cores.textoSecundario}>Nenhum documento enviado.</Texto>
+        <Vazio icone="file-document-outline" titulo="Nenhum documento enviado." />
       ) : (
         lista.map((d) => (
           <Cartao key={d.id} titulo={d.titulo} subtitulo={`${rotuloTipo(d.tipo)} · enviado em ${dataBr(d.dataUpload)}`}>

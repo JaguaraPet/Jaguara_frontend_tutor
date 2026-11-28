@@ -1,13 +1,13 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Animated, Pressable, View } from 'react-native';
+import { ActivityIndicator, Animated, PanResponder, Pressable, View } from 'react-native';
 import { api } from '../../api/cliente';
 import { AvaliarAtendimentos } from '../../avaliacao/AvaliarAtendimentos';
 import { Comemoracoes } from '../../pets/Comemoracoes';
 import { EscolhaDePet } from '../../pets/EscolhaDePet';
 import { LembretesDeServico, QuemCuidaHoje } from '../../pets/QuemCuidaHoje';
 import type { components } from '../../api/esquema';
-import { Abas, Alerta, Botao, Cartao, Icone, PainelDaAba, Tela, Texto } from '../../componentes';
+import { Abas, Alerta, AnelProgresso, avisar, Botao, Cartao, Esqueleto, Gaveta, Icone, IconePantera, PainelDaAba, Tela, Texto } from '../../componentes';
 import type { Aba, NomeIcone } from '../../componentes';
 import { cores, espaco } from '../../tema/tokens';
 import { criarEstilos } from '../../tema/estilos';
@@ -60,6 +60,19 @@ const ATALHOS = [
 function LinhaDoDia({ item, aoMudar }: { item: Item; aoMudar: () => void }) {
   const [enviando, setEnviando] = useState(false);
   const remedio = item.tipo === 'REMEDIO';
+  // Arrastar a linha para a direita marca como feito (ou desfaz), como nos apps de tarefa.
+  const [deslize] = useState(() => new Animated.Value(0));
+  const [pulo] = useState(() => new Animated.Value(1));
+  // Recriado a cada desenho para chamar o alternar() atual.
+  const gesto = PanResponder.create({
+      onMoveShouldSetPanResponder: (_e, g) => Math.abs(g.dx) > 12 && Math.abs(g.dx) > Math.abs(g.dy) * 2,
+      onPanResponderMove: (_e, g) => deslize.setValue(Math.max(0, Math.min(g.dx, 120))),
+      onPanResponderRelease: (_e, g) => {
+        if (g.dx > 80 && !enviando) void alternar();
+        Animated.spring(deslize, { toValue: 0, useNativeDriver: true, friction: 7 }).start();
+      },
+      onPanResponderTerminate: () => Animated.spring(deslize, { toValue: 0, useNativeDriver: true }).start(),
+  });
 
   async function alternar() {
     setEnviando(true);
@@ -86,11 +99,31 @@ function LinhaDoDia({ item, aoMudar }: { item: Item; aoMudar: () => void }) {
       });
     }
     setEnviando(false);
+    // O check dá um pulinho e um aviso curto confirma, sem caixa fixa na tela.
+    if (!item.feito) {
+      pulo.setValue(0.6);
+      Animated.spring(pulo, { toValue: 1, useNativeDriver: true, friction: 4 }).start();
+    }
+    avisar(item.feito ? `${item.titulo}: desfeito` : remedio ? `Dose de ${item.titulo} registrada` : `${item.titulo}: feito`);
     aoMudar();
   }
 
   return (
-    <View style={[estilos.linha, item.feito && estilos.linhaFeita]}>
+    <View style={estilos.linhaFundo}>
+      {/* O verde do "feito" só aparece enquanto a linha é arrastada. */}
+      <Animated.View
+        pointerEvents="none"
+        style={[estilos.linhaAcao, { opacity: deslize.interpolate({ inputRange: [0, 24], outputRange: [0, 1], extrapolate: 'clamp' }) }]}
+      >
+        <Icone nome={item.feito ? 'undo' : 'check'} tamanho={20} cor={cores.sobreCor} />
+        <Texto negrito cor={cores.sobreCor}>
+          {item.feito ? 'Desfazer' : remedio ? 'Dei' : 'Feito'}
+        </Texto>
+      </Animated.View>
+    <Animated.View
+      {...gesto.panHandlers}
+      style={[estilos.linha, item.feito && estilos.linhaFeita, { transform: [{ translateX: deslize }] }]}
+    >
       <Texto style={estilos.hora}>{item.horario ?? 'Hoje'}</Texto>
       <View style={estilos.linhaCorpo}>
         <View style={estilos.comIcone}>
@@ -123,11 +156,14 @@ function LinhaDoDia({ item, aoMudar }: { item: Item; aoMudar: () => void }) {
         {enviando ? (
           <ActivityIndicator color={item.feito ? cores.sobreCor : cores.secundaria} />
         ) : item.feito ? (
-          <Icone nome="check" tamanho={20} cor={cores.sobreCor} />
+          <Animated.View style={{ transform: [{ scale: pulo }] }}>
+            <Icone nome="check" tamanho={20} cor={cores.sobreCor} />
+          </Animated.View>
         ) : (
           <Texto style={estilos.marcarTexto}>{remedio ? 'Dei' : 'Feito'}</Texto>
         )}
       </Pressable>
+    </Animated.View>
     </View>
   );
 }
@@ -142,6 +178,20 @@ export default function Inicio() {
   const [petId, setPetId] = useState<string>('');
   const [versao, setVersao] = useState(0);
   const [mais, setMais] = useState(false);
+  const [nomeConta, setNomeConta] = useState('');
+
+  useEffect(() => {
+    let ativo = true;
+    void api
+      .GET('/conta')
+      .then(({ data }) => {
+        if (ativo && data?.nome) setNomeConta(data.nome);
+      })
+      .catch(() => undefined);
+    return () => {
+      ativo = false;
+    };
+  }, []);
   const [aba, setAba] = useState<AbaDoInicio>('rotina');
   const recarregar = () => setVersao((v) => v + 1);
 
@@ -159,15 +209,15 @@ export default function Inicio() {
 
   if (!hoje) {
     return (
-      <Tela titulo={saudacao()}>
-        <ActivityIndicator color={cores.destaque} accessibilityLabel="Carregando o dia" />
+      <Tela aoAtualizar={() => setVersao((v) => v + 1)} titulo={saudacao()}>
+        <Esqueleto rotulo="Carregando o dia" />
       </Tela>
     );
   }
 
   if (hoje.pets.length === 0) {
     return (
-      <Tela titulo={saudacao()} subtitulo="Vamos começar pelo seu pet.">
+      <Tela aoAtualizar={() => setVersao((v) => v + 1)} titulo={saudacao()} subtitulo="Vamos começar pelo seu pet.">
         <Cartao titulo="Cadastre seu primeiro pet" subtitulo="Com ele, o app monta o dia: remédios, rotinas, vacinas e consultas.">
           <Botao titulo="Cadastrar pet" larguraTotal onPress={() => router.push('/pets/novo')} />
         </Cartao>
@@ -199,18 +249,54 @@ export default function Inicio() {
   return (
     <View style={estilos.raiz}>
       <Tela
+        aoAtualizar={() => setVersao((v) => v + 1)}
+        voltar={false}
         sobretitulo={dataDeHoje()}
         titulo={saudacao()}
         subtitulo={pendentes === 0 ? 'Tudo feito por hoje.' : `${pendentes} ${pendentes === 1 ? 'coisa' : 'coisas'} para hoje.`}
-        acessorio={
+        barraEsquerda={
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Notificações"
-            onPress={() => router.push('/notificacoes')}
-            style={({ pressed }) => [estilos.sino, pressed && { backgroundColor: cores.superficie }]}
+            accessibilityLabel={nomeConta ? `Perfil de ${nomeConta}` : 'Perfil'}
+            onPress={() => router.push('/perfil')}
+            style={({ pressed }) => [estilos.avatar, pressed && { transform: [{ scale: 0.95 }] }]}
           >
-            <Icone nome="bell-outline" tamanho={22} cor={cores.destaque} />
+            <Texto negrito cor={cores.secundaria} style={estilos.avatarLetra}>
+              {(nomeConta.trim().charAt(0) || '?').toUpperCase()}
+            </Texto>
           </Pressable>
+        }
+        barraFixa={
+          <View style={estilos.pilula}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={mais ? 'Fechar atalhos' : 'Ações principais'}
+              accessibilityState={{ expanded: mais }}
+              onPress={() => setMais((m) => !m)}
+              hitSlop={4}
+              style={({ pressed }) => [estilos.pilulaBotao, pressed && { backgroundColor: cores.superficie }]}
+            >
+              <Icone nome="plus" tamanho={26} cor={cores.texto} />
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Pantera, a assistente virtual"
+              onPress={() => router.push('/assistente')}
+              hitSlop={4}
+              style={({ pressed }) => [estilos.pilulaBotao, pressed && { backgroundColor: cores.superficie }]}
+            >
+              <IconePantera tamanho={22} cor={cores.texto} />
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Notificações"
+              onPress={() => router.push('/notificacoes')}
+              hitSlop={4}
+              style={({ pressed }) => [estilos.pilulaBotao, pressed && { backgroundColor: cores.superficie }]}
+            >
+              <Icone nome="bell-outline" tamanho={24} cor={cores.texto} />
+            </Pressable>
+          </View>
         }
       >
         {hoje.pets.length > 1 && <EscolhaDePet pets={hoje.pets} petId={petId} aoMudar={setPetId} />}
@@ -225,7 +311,19 @@ export default function Inicio() {
         <PainelDaAba chave={aba}>
           {aba === 'rotina' &&
             selecionados.map((p) => (
-              <Cartao key={p.id} titulo={p.nome}>
+              <Cartao key={p.id}>
+                <View style={estilos.cabecalhoPet}>
+                  <Texto variante="titulo2" style={estilos.nomePet}>
+                    {p.nome}
+                  </Texto>
+                  {p.itens.length > 0 && (
+                    <AnelProgresso
+                      feitos={p.itens.filter((i) => i.feito).length}
+                      total={p.itens.length}
+                      rotulo={`${p.nome}: ${p.itens.filter((i) => i.feito).length} de ${p.itens.length} cuidados feitos hoje`}
+                    />
+                  )}
+                </View>
                 <QuemCuidaHoje pet={p} aoMudar={recarregar} />
                 {p.itens.length === 0 ? (
                   <View style={estilos.vazio}>
@@ -321,7 +419,6 @@ export default function Inicio() {
             </>
           )}
         </PainelDaAba>
-        <View style={{ height: 88 }} />
       </Tela>
 
       <BotaoMais
@@ -346,10 +443,7 @@ const GERAIS = [
   { rotulo: 'Cadastrar outro pet', destino: 'novo-pet', icone: 'paw' },
 ] as const satisfies readonly { rotulo: string; destino: Destino; icone: NomeIcone }[];
 
-/**
- * Botão de + fixo no canto: abre as ações principais. O + gira e vira um X, e os atalhos sobem
- * um a um.
- */
+/** As ações de adicionar, numa gaveta que sobe do rodapé, abertas pelo + da barra do topo. */
 function BotaoMais({
   aberto,
   aoAlternar,
@@ -361,73 +455,29 @@ function BotaoMais({
   aoEscolher: (destino: Destino) => void;
   nomePet: string;
 }) {
-  const [giro] = useState(() => new Animated.Value(0));
-  const itens = [...ATALHOS, ...GERAIS];
-  const [entradas] = useState(() => itens.map(() => new Animated.Value(0)));
-
-  useEffect(() => {
-    Animated.spring(giro, { toValue: aberto ? 1 : 0, useNativeDriver: true, friction: 6 }).start();
-    if (aberto) {
-      entradas.forEach((e) => e.setValue(0));
-      Animated.stagger(
-        35,
-        [...entradas].reverse().map((e) => Animated.timing(e, { toValue: 1, duration: 180, useNativeDriver: true })),
-      ).start();
-    }
-  }, [aberto, giro, entradas]);
-
-  const item = (a: (typeof itens)[number], i: number) => (
-    <Animated.View
+  const item = (a: { rotulo: string; destino: Destino; icone: NomeIcone }) => (
+    <Pressable
       key={a.destino}
-      style={{
-        opacity: entradas[i],
-        transform: [{ translateY: entradas[i].interpolate({ inputRange: [0, 1], outputRange: [12, 0] }) }],
-      }}
+      accessibilityRole="button"
+      style={({ pressed }) => [estilos.menuItem, pressed && { backgroundColor: cores.superficie }]}
+      onPress={() => aoEscolher(a.destino)}
     >
-      <Pressable
-        accessibilityRole="button"
-        style={({ pressed }) => [estilos.menuItem, pressed && { backgroundColor: cores.superficie }]}
-        onPress={() => aoEscolher(a.destino)}
-      >
-        <View style={estilos.menuIcone}>
-          <Icone nome={a.icone} tamanho={20} cor={cores.secundaria} />
-        </View>
-        <Texto negrito>{a.rotulo}</Texto>
-      </Pressable>
-    </Animated.View>
+      <View style={estilos.menuIcone}>
+        <Icone nome={a.icone} tamanho={20} cor={cores.secundaria} />
+      </View>
+      <Texto negrito>{a.rotulo}</Texto>
+    </Pressable>
   );
 
   return (
-    <>
-      {aberto && (
-        <Pressable style={estilos.fundoMenu} accessibilityLabel="Fechar atalhos" onPress={aoAlternar}>
-          <View style={estilos.menu}>
-            <Texto variante="legenda" cor={cores.textoSecundario} style={estilos.menuGrupo}>
-              Registrar para {nomePet}
-            </Texto>
-            {ATALHOS.map((a, i) => item(a, i))}
-            <View style={estilos.menuDivisor} />
-            {GERAIS.map((a, i) => item(a, ATALHOS.length + i))}
-          </View>
-        </Pressable>
-      )}
-      <Animated.View
-        style={[
-          estilos.mais,
-          { transform: [{ rotate: giro.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '135deg'] }) }] },
-        ]}
-      >
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={aberto ? 'Fechar atalhos' : 'Ações principais'}
-          accessibilityState={{ expanded: aberto }}
-          onPress={aoAlternar}
-          style={({ pressed }) => [estilos.maisToque, pressed && { backgroundColor: cores.primariaEscura }]}
-        >
-          <Icone nome="plus" tamanho={30} cor={cores.sobrePrimaria} />
-        </Pressable>
-      </Animated.View>
-    </>
+    <Gaveta aberta={aberto} titulo="Adicionar" aoFechar={aoAlternar}>
+      <Texto variante="legenda" cor={cores.textoSecundario} style={estilos.menuGrupo}>
+        Registrar para {nomePet}
+      </Texto>
+      {ATALHOS.map(item)}
+      <View style={estilos.menuDivisor} />
+      {GERAIS.map(item)}
+    </Gaveta>
   );
 }
 
@@ -444,6 +494,22 @@ const estilos = criarEstilos(() => ({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  linhaFundo: { borderRadius: 14, overflow: 'hidden' },
+  linhaAcao: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    top: 0,
+    bottom: 0,
+    paddingLeft: espaco.md,
+    borderRadius: 14,
+    backgroundColor: cores.sucesso,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: espaco.xs,
+  },
+  cabecalhoPet: { flexDirection: 'row', alignItems: 'center', gap: espaco.md },
+  nomePet: { flex: 1 },
   linha: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -485,38 +551,33 @@ const estilos = criarEstilos(() => ({
     borderTopWidth: 1,
     borderTopColor: cores.cartaoBorda,
   },
-  mais: {
-    position: 'absolute',
-    right: espaco.xl,
-    bottom: espaco.xl,
-    width: 60,
-    height: 60,
-    borderRadius: 30,
-    shadowColor: '#000',
-    shadowOpacity: 0.2,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 6,
-  },
-  maisToque: {
-    flex: 1,
-    borderRadius: 30,
-    backgroundColor: cores.primaria,
+  avatar: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    borderWidth: 2,
+    borderColor: cores.destaque,
+    backgroundColor: cores.destaqueFundo,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  fundoMenu: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: cores.veu,
-    justifyContent: 'flex-end',
-    alignItems: 'flex-end',
-    padding: espaco.xl,
-    paddingBottom: 96,
+  avatarLetra: { fontSize: 18 },
+  pilula: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+    padding: 3,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: cores.cartaoBorda,
+    backgroundColor: cores.elevado,
+    shadowColor: '#000',
+    shadowOpacity: 0.08,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 2,
   },
+  pilulaBotao: { width: 44, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   menu: {
     minWidth: 240,
     padding: espaco.md,

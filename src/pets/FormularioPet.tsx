@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, Switch, View } from 'react-native';
+import { ActivityIndicator, Pressable, Switch, View } from 'react-native';
 import { api } from '../api/cliente';
 import { Filtro } from '../catalogo/Filtro';
-import { Alerta, Botao, Campo, Texto } from '../componentes';
+import { Alerta, Botao, Campo, RolagemLateral, Texto } from '../componentes';
 import { hojeBrasilia } from './datas';
 import { filtrarRacas, mascararData, ordenarEspecies, paraEntrada, RACA_OUTRA, validar } from './formulario';
 import type { ErrosPet, Especie, PetEntrada, ValoresPet } from './formulario';
@@ -53,9 +53,13 @@ export function FormularioPet({ inicial, tituloBotao, edicao = false, aoSalvar }
   const racaOutra = especie?.racas?.find((r) => r.id === valores.racaId)?.nome === RACA_OUTRA;
   const racas = filtrarRacas(especie?.racas ?? [], busca);
   // Sem busca, mostra as primeiras e a escolhida; a busca alcança todas.
-  const visiveis = busca.trim()
+  const filtradas = busca.trim()
     ? racas
     : racas.filter((r, i) => i < 12 || r.id === valores.racaId || r.nome === RACA_OUTRA);
+  // Na edição, a raça já cadastrada vem primeiro para aparecer sem rolar a lista (a ordem não muda ao tocar).
+  const visiveis = edicao
+    ? [...filtradas.filter((r) => r.id === inicial.racaId), ...filtradas.filter((r) => r.id !== inicial.racaId)]
+    : filtradas;
 
   async function salvar() {
     const encontrados = validar(valores, hojeBrasilia(), racaOutra);
@@ -171,12 +175,14 @@ export function FormularioPet({ inicial, tituloBotao, edicao = false, aoSalvar }
       <View style={estilos.formulario}>
         {erroApi && <Alerta tipo="erro" titulo="Não foi possível salvar" mensagem={erroApi} />}
         <Campo rotulo="Nome" value={valores.nome} onChangeText={(t) => mudar('nome', t)} erro={erros.nome} />
-        <Grupo rotulo="Espécie" erro={erros.especieId}>
-          <Texto variante="legenda" cor={cores.textoSecundario}>
-            A espécie não muda depois do cadastro.
-          </Texto>
-          {especie && <Filtro rotulo={especie.nome ?? ''} ativo aoTocar={() => undefined} />}
-        </Grupo>
+        {/* Campo só de leitura, alinhado com os outros: a espécie fica travada depois do cadastro. */}
+        <Campo
+          rotulo="Espécie"
+          value={especie?.nome ?? ''}
+          desabilitado
+          erro={erros.especieId}
+          ajuda="A espécie não muda depois do cadastro."
+        />
         {camposRaca}
         {campoSexo}
         {detalhes}
@@ -289,9 +295,7 @@ function Grupo({
       {quebrar ? (
         <View style={[estilos.opcoes, estilos.quebra]}>{children}</View>
       ) : (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={estilos.opcoes}>
-          {children}
-        </ScrollView>
+        <RolagemLateral contentContainerStyle={estilos.opcoes}>{children}</RolagemLateral>
       )}
       {erro && (
         <Texto variante="legenda" cor={cores.erro} accessibilityRole="alert">

@@ -1,9 +1,9 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { View } from 'react-native';
 import { api } from '../../api/cliente';
 import type { components } from '../../api/esquema';
-import { Alerta, Botao, Cartao, Tela, Texto } from '../../componentes';
+import { Alerta, Botao, Cartao, Confirmacao, Esqueleto, Tela, Texto } from '../../componentes';
 import { podePagar, quandoSolicitacao, rotuloStatus, rotuloStatusSimples } from '../../agendamento/acompanhamento';
 import { mensagemDaApi } from '../../pets/erros';
 import { cores, espaco } from '../../tema/tokens';
@@ -56,7 +56,7 @@ export default function DetalheDaSolicitacao() {
 
   if (erro) {
     return (
-      <Tela titulo="Solicitação">
+      <Tela aoAtualizar={() => setVersao((v) => v + 1)} titulo="Solicitação">
         <Alerta tipo="erro" titulo="Solicitação indisponível" mensagem={erro} />
         <Botao titulo="Voltar" variante="secundaria" onPress={() => router.back()} />
       </Tela>
@@ -64,8 +64,8 @@ export default function DetalheDaSolicitacao() {
   }
   if (!s) {
     return (
-      <Tela titulo="Solicitação">
-        <ActivityIndicator color={cores.destaque} accessibilityLabel="Carregando a solicitação" />
+      <Tela aoAtualizar={() => setVersao((v) => v + 1)} titulo="Solicitação">
+        <Esqueleto rotulo="Carregando a solicitação" />
       </Tela>
     );
   }
@@ -73,7 +73,7 @@ export default function DetalheDaSolicitacao() {
   const aceita = s.status === 'ACEITA';
 
   return (
-    <Tela titulo={s.servico.nome} subtitulo={`${s.empresa.nome} · ${s.pet.nome}`}>
+    <Tela aoAtualizar={() => setVersao((v) => v + 1)} titulo={s.servico.nome} subtitulo={`${s.empresa.nome} · ${s.pet.nome}`}>
       {aviso && <Alerta tipo={aviso.tipo} titulo={aviso.titulo} mensagem={aviso.mensagem} />}
       <Cartao titulo={rotuloStatus(s)} subtitulo={`${aceita ? 'Horário confirmado' : 'Horário pedido'}: ${quandoSolicitacao(s)}`}>
         {s.agendamento && <Texto>Valor contratado: {reais(s.agendamento.precoContratado)}</Texto>}
@@ -97,19 +97,15 @@ export default function DetalheDaSolicitacao() {
       {s.podeCancelar && !confirmando && (
         <Botao titulo="Cancelar solicitação" variante="secundaria" larguraTotal onPress={() => setConfirmando(true)} />
       )}
-      {confirmando && (
-        <>
-          <Alerta
-            tipo="alerta"
-            titulo="Cancelar esta solicitação?"
-            mensagem={aceita ? 'O agendamento será desfeito e o horário volta a ficar livre.' : 'A empresa deixa de analisar o pedido.'}
-          />
-          <View style={estilos.acoes}>
-            <Botao titulo="Confirmar cancelamento" variante="perigo" carregando={cancelando} onPress={() => void cancelar()} />
-            <Botao titulo="Manter" variante="texto" onPress={() => setConfirmando(false)} />
-          </View>
-        </>
-      )}
+      <Confirmacao
+        aberta={confirmando}
+        titulo="Cancelar esta solicitação?"
+        mensagem={aceita ? 'O agendamento será desfeito e o horário volta a ficar livre.' : 'A empresa deixa de analisar o pedido.'}
+        confirmar="Confirmar cancelamento"
+        carregando={cancelando}
+        aoConfirmar={() => void cancelar()}
+        aoCancelar={() => setConfirmando(false)}
+      />
       {!s.podeCancelar && s.motivoSemCancelamento && (s.status === 'PENDENTE' || aceita) && (
         <Texto variante="legenda" cor={cores.textoSecundario}>
           {s.motivoSemCancelamento}

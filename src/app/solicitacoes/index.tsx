@@ -1,11 +1,9 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator } from 'react-native';
 import { api } from '../../api/cliente';
 import type { components } from '../../api/esquema';
-import { Botao, Cartao, Opcoes, Tela, Texto } from '../../componentes';
+import { Botao, Cartao, Esqueleto, Opcoes, Tela, Texto, Vazio } from '../../componentes';
 import { quandoSolicitacao, rotuloStatus } from '../../agendamento/acompanhamento';
-import { cores } from '../../tema/tokens';
 
 type Detalhe = components['schemas']['DetalheSolicitacao'];
 type Filtro = 'ABERTAS' | 'TODAS';
@@ -43,14 +41,14 @@ export default function MinhasSolicitacoes() {
         aoMudar={setFiltro}
       />
       {lista === null ? (
-        <ActivityIndicator color={cores.destaque} accessibilityLabel="Carregando as solicitações" />
+        <Esqueleto rotulo="Carregando as solicitações" />
       ) : lista.length === 0 ? (
         <>
-          <Texto cor={cores.textoSecundario}>Você ainda não possui solicitações de serviço.</Texto>
+          <Vazio icone="calendar-question" titulo="Você ainda não possui solicitações de serviço." texto="Peça um horário pela aba Serviços." />
           <Botao titulo="Ver serviços" larguraTotal onPress={() => router.replace('/servicos')} />
         </>
       ) : visiveis.length === 0 ? (
-        <Texto cor={cores.textoSecundario}>Nenhuma solicitação em andamento.</Texto>
+        <Vazio icone="calendar-check-outline" titulo="Nenhuma solicitação em andamento." />
       ) : (
         visiveis.map((s) => (
           <Cartao

@@ -1,9 +1,9 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { api } from '../../../api/cliente';
 import type { components } from '../../../api/esquema';
-import { Alerta, Botao, Campo, Cartao, Opcoes, Tela, Texto } from '../../../componentes';
+import { Alerta, Botao, Campo, Cartao, Confirmacao, Esqueleto, Gaveta, Opcoes, Tela, Texto, Vazio } from '../../../componentes';
 import { hojeBrasilia } from '../../../pets/datas';
 import { mensagemDaApi } from '../../../pets/erros';
 import { dataBr, dataIso, mascararData } from '../../../pets/formulario';
@@ -119,11 +119,9 @@ export default function Exames() {
   }
 
   return (
-    <Tela titulo="Exames" subtitulo="Histórico clínico do pet.">
+    <Tela aoAtualizar={() => setVersao((n) => n + 1)} acao={{ rotulo: 'Registrar exame', aoTocar: () => setFormulario(true) }} titulo="Exames" subtitulo="Histórico clínico do pet.">
       {aviso && <Alerta tipo={aviso.tipo} titulo={aviso.titulo} mensagem={aviso.mensagem} />}
-      {!formulario && <Botao titulo="Registrar exame" larguraTotal onPress={() => setFormulario(true)} />}
-      {formulario && (
-        <Cartao titulo={editando ? 'Alterar exame' : 'Novo exame'}>
+      <Gaveta aberta={formulario} titulo={editando ? 'Alterar exame' : 'Novo exame'} aoFechar={fecharFormulario}>
           <Campo rotulo="Exame" value={tipo} onChangeText={setTipo} erro={erros.tipo} />
           <Campo
             rotulo="Data (DD/MM/AAAA)"
@@ -151,26 +149,20 @@ export default function Exames() {
           )}
           <Botao titulo="Salvar exame" larguraTotal carregando={salvando} onPress={() => void salvar()} />
           <Botao titulo="Cancelar" variante="texto" onPress={fecharFormulario} />
-        </Cartao>
-      )}
-      {excluindo && (
-        <>
-          <Alerta
-            tipo="alerta"
-            titulo={`Excluir ${excluindo.tipoExame}?`}
-            mensagem="O exame sai do histórico. O laudo continua em Documentos."
-          />
-          <View style={estilos.acoes}>
-            <Botao titulo="Excluir" variante="perigo" onPress={() => void excluir()} />
-            <Botao titulo="Manter" variante="texto" onPress={() => setExcluindo(null)} />
-          </View>
-        </>
-      )}
+      </Gaveta>
+      <Confirmacao
+        aberta={!!excluindo}
+        titulo={`Excluir ${excluindo?.tipoExame ?? ''}?`}
+        mensagem="O exame sai do histórico. O laudo continua em Documentos."
+        confirmar="Excluir"
+        aoConfirmar={() => void excluir()}
+        aoCancelar={() => setExcluindo(null)}
+      />
 
       {lista === null ? (
-        <ActivityIndicator color={cores.destaque} accessibilityLabel="Carregando os exames" />
+        <Esqueleto rotulo="Carregando os exames" />
       ) : lista.length === 0 ? (
-        <Texto cor={cores.textoSecundario}>Nenhum exame registrado.</Texto>
+        <Vazio icone="test-tube" titulo="Nenhum exame registrado." />
       ) : (
         lista.map((e) => (
           <Cartao

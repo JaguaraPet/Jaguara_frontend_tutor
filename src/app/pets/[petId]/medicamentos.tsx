@@ -1,16 +1,16 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+
 import { api } from '../../../api/cliente';
 import type { components } from '../../../api/esquema';
-import { Alerta, Botao, BotoesEtapas, Campo, Cartao, Opcoes, ProgressoEtapas, Tela, Texto } from '../../../componentes';
+import { Abas, Alerta, Botao, BotoesEtapas, Campo, Cartao, Confirmacao, Esqueleto, Gaveta, Opcoes, PainelDaAba, ProgressoEtapas, Tela, Texto, Vazio } from '../../../componentes';
 import { hojeBrasilia } from '../../../pets/datas';
 import { mensagemDaApi } from '../../../pets/erros';
 import { dataBr, mascararData } from '../../../pets/formulario';
 import { INTERVALOS, VIAS, montarTratamento, resumoTratamento } from '../../../saude/tratamento';
 import type { ValoresTratamento } from '../../../saude/tratamento';
 import { mascararHora } from '../../../agenda/agenda';
-import { cores, espaco } from '../../../tema/tokens';
+import { cores } from '../../../tema/tokens';
 
 type Tratamento = components['schemas']['Tratamento'];
 
@@ -21,6 +21,7 @@ const ETAPAS = ['O remédio', 'Quando dar'] as const;
 export default function Medicamentos() {
   const { petId } = useLocalSearchParams<{ petId: string }>();
   const [hoje] = useState(() => hojeBrasilia());
+  const [parte, setParte] = useState<'uso' | 'anteriores'>('uso');
   const [lista, setLista] = useState<Tratamento[] | null>(null);
   const [formulario, setFormulario] = useState(false);
   const [v, setV] = useState<ValoresTratamento>({
@@ -112,25 +113,19 @@ export default function Medicamentos() {
   const anteriores = (lista ?? []).filter((t) => t.status !== 'ATIVO');
 
   return (
-    <Tela titulo="Medicamentos" subtitulo="Os responsáveis recebem um lembrete em cada dose.">
+    <Tela aoAtualizar={() => setVersao((n) => n + 1)} acao={{ rotulo: 'Novo medicamento', aoTocar: () => setFormulario(true) }} titulo="Medicamentos" subtitulo="Os responsáveis recebem um lembrete em cada dose.">
       {aviso && <Alerta tipo={aviso.tipo} titulo={aviso.titulo} mensagem={aviso.mensagem} />}
-      {finalizando && (
-        <>
-          <Alerta
-            tipo="alerta"
-            titulo={`Finalizar ${finalizando.medicamento} hoje?`}
-            mensagem="Os lembretes das próximas doses são cancelados."
-          />
-          <View style={estilos.acoes}>
-            <Botao titulo="Finalizar" variante="perigo" onPress={() => void finalizar()} />
-            <Botao titulo="Cancelar" variante="texto" onPress={() => setFinalizando(null)} />
-          </View>
-        </>
-      )}
+      <Confirmacao
+        aberta={!!finalizando}
+        titulo={`Finalizar ${finalizando?.medicamento ?? ''} hoje?`}
+        mensagem="Os lembretes das próximas doses são cancelados."
+        confirmar="Finalizar"
+        cancelar="Cancelar"
+        aoConfirmar={() => void finalizar()}
+        aoCancelar={() => setFinalizando(null)}
+      />
 
-      {!formulario && <Botao titulo="Novo medicamento" icone="plus" larguraTotal onPress={() => setFormulario(true)} />}
-      {formulario && (
-        <Cartao titulo="Novo medicamento">
+      <Gaveta aberta={formulario} titulo="Novo medicamento" aoFechar={() => setFormulario(false)}>
           <ProgressoEtapas titulos={ETAPAS} atual={etapa} />
           {etapa === 0 && (
             <>
@@ -189,16 +184,26 @@ export default function Medicamentos() {
             aoConcluir={() => void salvar()}
           />
           <Botao titulo="Cancelar" variante="texto" onPress={() => fechar()} />
-        </Cartao>
-      )}
+      </Gaveta>
 
       {lista === null ? (
-        <ActivityIndicator color={cores.destaque} accessibilityLabel="Carregando os medicamentos" />
+        <Esqueleto rotulo="Carregando os medicamentos" />
       ) : (
         <>
-          <Texto variante="titulo2">Em uso</Texto>
-          {ativos.length === 0 && <Texto cor={cores.textoSecundario}>Nenhum medicamento em uso.</Texto>}
-          {ativos.map((t) => (
+          <Abas
+            abas={[
+              { chave: 'uso', rotulo: 'Em uso', contador: ativos.length },
+              { chave: 'anteriores', rotulo: 'Anteriores' },
+            ]}
+            ativa={parte}
+            aoMudar={setParte}
+            rotulo="Medicamentos em uso e anteriores"
+          />
+          <PainelDaAba chave={parte}>
+          {parte === 'uso' && ativos.length === 0 && (
+            <Vazio icone="pill" titulo="Nenhum medicamento em uso." />
+          )}
+          {parte === 'uso' && ativos.map((t) => (
             <Cartao key={t.id} titulo={`${t.medicamento} · ${t.dosagem}`} subtitulo={resumoTratamento(t)}>
               <Texto variante="legenda">{t.viaAdministracao}</Texto>
               {t.observacoes ? <Texto>{t.observacoes}</Texto> : null}
@@ -210,16 +215,16 @@ export default function Medicamentos() {
               />
             </Cartao>
           ))}
-          {anteriores.length > 0 && <Texto variante="titulo2">Anteriores</Texto>}
-          {anteriores.map((t) => (
-            <Cartao key={t.id} titulo={`${t.medicamento} · ${t.dosagem}`} subtitulo={resumoTratamento(t)} />
-          ))}
+          {parte === 'anteriores' && anteriores.length === 0 && (
+            <Vazio icone="history" titulo="Nenhum medicamento anterior." />
+          )}
+          {parte === 'anteriores' &&
+            anteriores.map((t) => (
+              <Cartao key={t.id} titulo={`${t.medicamento} · ${t.dosagem}`} subtitulo={resumoTratamento(t)} />
+            ))}
+          </PainelDaAba>
         </>
       )}
     </Tela>
   );
 }
-
-const estilos = StyleSheet.create({
-  acoes: { flexDirection: 'row', gap: espaco.sm },
-});

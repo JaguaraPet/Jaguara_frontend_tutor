@@ -1,12 +1,12 @@
 import * as Localizacao from 'expo-location';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { api } from '../../api/cliente';
 import { CATEGORIAS, destaques, local, rotuloCategoria, rotuloTipo } from '../../catalogo/catalogo';
 import type { Categoria, EmpresaPublica } from '../../catalogo/catalogo';
 import { Filtro } from '../../catalogo/Filtro';
-import { Alerta, Botao, Campo, Cartao, Tela, Texto } from '../../componentes';
+import { Alerta, Busca, Cartao, Esqueleto, RolagemLateral, Tela, Texto } from '../../componentes';
 import { cores, espaco } from '../../tema/tokens';
 
 const FALHA = 'Não deu para buscar agora. Confira a internet e tente de novo.';
@@ -92,21 +92,12 @@ export default function Servicos() {
   return (
     <Tela titulo="Serviços" subtitulo="Encontre clínicas, pet shops, hotéis e creches.">
       <View style={estilos.busca}>
-        <Campo
+        <Busca
           rotulo="Buscar empresa ou serviço"
-          placeholder="Ex.: banho, vacina, Clínica Patas"
-          value={busca}
-          onChangeText={setBusca}
-          returnKeyType="search"
-          onSubmitEditing={() => void buscar(busca, categoria, origem)}
-        />
-        <Botao titulo="Buscar" onPress={() => void buscar(busca, categoria, origem)} larguraTotal />
-        <Botao
-          titulo={origem ? 'Ver todas, sem distância' : 'Perto de mim'}
-          icone={origem ? undefined : 'map-marker-outline'}
-          variante="secundaria"
-          onPress={() => void pertoDeMim()}
-          larguraTotal
+          placeholder="Banho, vacina, Clínica Patas"
+          valor={busca}
+          aoMudar={setBusca}
+          aoBuscar={() => void buscar(busca, categoria, origem)}
         />
         {aviso && (
           <Texto variante="legenda" cor={cores.textoSecundario}>
@@ -115,12 +106,13 @@ export default function Servicos() {
         )}
       </View>
 
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={estilos.filtros}
-        accessibilityLabel="Filtrar por categoria"
-      >
+      <RolagemLateral contentContainerStyle={estilos.filtros} accessibilityLabel="Filtrar por categoria">
+        <Filtro
+          rotulo={origem ? 'Ver todas, sem distância' : 'Perto de mim'}
+          icone="map-marker-outline"
+          ativo={!!origem}
+          aoTocar={() => void pertoDeMim()}
+        />
         {CATEGORIAS.map((c) => (
           <Filtro
             key={c.valor}
@@ -129,11 +121,11 @@ export default function Servicos() {
             aoTocar={() => escolherCategoria(c.valor)}
           />
         ))}
-      </ScrollView>
+      </RolagemLateral>
 
       {erro && <Alerta tipo="erro" titulo="Busca indisponível" mensagem={erro} />}
       {carregando ? (
-        <ActivityIndicator color={cores.destaque} accessibilityLabel="Buscando empresas" />
+        <Esqueleto rotulo="Buscando empresas" />
       ) : (
         !erro &&
         (empresas.length === 0 ? (

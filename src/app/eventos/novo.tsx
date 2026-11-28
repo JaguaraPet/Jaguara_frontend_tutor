@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { FormularioEvento } from '../../agenda/FormularioEvento';
 import { api } from '../../api/cliente';
-import { Tela } from '../../componentes';
+import { avisar, Tela } from '../../componentes';
 import { mensagemDaApi } from '../../pets/erros';
 
 /** Novo evento no calendário do pet (UC-10, RN14, RN37). */
@@ -17,6 +17,7 @@ export default function NovoEvento() {
         aoSalvar={async (corpo) => {
           const { error } = await api.POST('/pets/{petId}/eventos', { params: { path: { petId } }, body: corpo });
           if (error) return mensagemDaApi(error);
+          avisar('Evento salvo. O lembrete chega uma hora antes.');
           router.back();
           return null;
         }}

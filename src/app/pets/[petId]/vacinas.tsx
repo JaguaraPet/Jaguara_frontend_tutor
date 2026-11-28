@@ -1,9 +1,9 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { View } from 'react-native';
 import { api } from '../../../api/cliente';
 import type { components } from '../../../api/esquema';
-import { Alerta, Botao, Campo, Cartao, Icone, Tela, Texto } from '../../../componentes';
+import { Alerta, Botao, Campo, Cartao, Esqueleto, Gaveta, Icone, Tela, Texto, Vazio } from '../../../componentes';
 import { hojeBrasilia } from '../../../pets/datas';
 import { mensagemDaApi } from '../../../pets/erros';
 import { dataBr, mascararData } from '../../../pets/formulario';
@@ -77,7 +77,7 @@ export default function Vacinas() {
   const proxima = proximaDose(lista ?? [], hoje);
 
   return (
-    <Tela titulo="Vacinas" subtitulo="Histórico em ordem de aplicação.">
+    <Tela aoAtualizar={() => setVersao((n) => n + 1)} acao={{ rotulo: 'Registrar vacina', aoTocar: () => setFormulario(true) }} titulo="Vacinas" subtitulo="Histórico em ordem de aplicação.">
       {aviso && <Alerta tipo={aviso.tipo} titulo={aviso.titulo} mensagem={aviso.mensagem} />}
       {proxima && (
         <Alerta
@@ -86,9 +86,7 @@ export default function Vacinas() {
           mensagem={`Prevista para ${dataBr(proxima.data)}.`}
         />
       )}
-      {!formulario && <Botao titulo="Registrar vacina" larguraTotal onPress={() => setFormulario(true)} />}
-      {formulario && (
-        <Cartao titulo="Nova vacinação">
+      <Gaveta aberta={formulario} titulo="Nova vacinação" aoFechar={() => setFormulario(false)}>
           <Campo rotulo="Vacina" value={v.nome} onChangeText={mudar('nome')} erro={erros.nome} />
           <Campo
             rotulo="Data da aplicação (DD/MM/AAAA)"
@@ -116,13 +114,12 @@ export default function Vacinas() {
           <Campo rotulo="Observações (opcional)" value={v.observacoes} onChangeText={mudar('observacoes')} multiline />
           <Botao titulo="Salvar vacina" larguraTotal carregando={salvando} onPress={() => void salvar()} />
           <Botao titulo="Cancelar" variante="texto" onPress={() => setFormulario(false)} />
-        </Cartao>
-      )}
+      </Gaveta>
 
       {lista === null ? (
-        <ActivityIndicator color={cores.destaque} accessibilityLabel="Carregando as vacinas" />
+        <Esqueleto rotulo="Carregando as vacinas" />
       ) : lista.length === 0 ? (
-        <Texto cor={cores.textoSecundario}>Nenhuma vacina registrada.</Texto>
+        <Vazio icone="needle" titulo="Nenhuma vacina registrada." />
       ) : (
         lista.map((x) => (
           <Cartao

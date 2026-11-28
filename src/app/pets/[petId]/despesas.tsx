@@ -1,9 +1,9 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { View } from 'react-native';
 import { api } from '../../../api/cliente';
 import type { components } from '../../../api/esquema';
-import { Alerta, Botao, Campo, Cartao, Opcoes, Tela, Texto } from '../../../componentes';
+import { Alerta, Botao, Campo, Cartao, Esqueleto, Gaveta, Opcoes, Tela, Texto } from '../../../componentes';
 import { baixarRelatorioPdf, periodoDoMes, reais, valorDigitado } from '../../../financeiro/relatorio';
 import { hojeBrasilia } from '../../../pets/datas';
 import { mensagemDaApi } from '../../../pets/erros';
@@ -94,7 +94,7 @@ export default function Despesas() {
   }
 
   return (
-    <Tela titulo="Despesas" subtitulo="Gastos com o pet e o resumo do mês.">
+    <Tela aoAtualizar={() => setVersao((n) => n + 1)} acao={{ rotulo: 'Registrar despesa', aoTocar: () => setFormulario(true) }} titulo="Despesas" subtitulo="Gastos com o pet e o resumo do mês.">
       {aviso && <Alerta tipo={aviso.tipo} titulo={aviso.titulo} mensagem={aviso.mensagem} />}
       <Opcoes<Mes>
         rotulo="Mês"
@@ -106,9 +106,7 @@ export default function Despesas() {
         }}
       />
 
-      {!formulario && <Botao titulo="Registrar despesa" larguraTotal onPress={() => setFormulario(true)} />}
-      {formulario && (
-        <Cartao titulo="Nova despesa">
+      <Gaveta aberta={formulario} titulo="Nova despesa" aoFechar={() => setFormulario(false)}>
           <Campo rotulo="Descrição" value={descricao} onChangeText={setDescricao} erro={erros.descricao} />
           <Campo rotulo="Valor (R$)" keyboardType="decimal-pad" value={valor} onChangeText={setValor} erro={erros.valor} />
           <Campo
@@ -125,8 +123,7 @@ export default function Despesas() {
           {erros.categoria && <Texto cor={cores.erro}>{erros.categoria}</Texto>}
           <Botao titulo="Salvar despesa" larguraTotal onPress={() => void salvar()} />
           <Botao titulo="Cancelar" variante="texto" onPress={() => setFormulario(false)} />
-        </Cartao>
-      )}
+      </Gaveta>
 
       {relatorio && (
         <Cartao titulo={`Total de ${periodo.rotulo}: ${reais(relatorio.total)}`}>
@@ -143,7 +140,7 @@ export default function Despesas() {
       )}
 
       {despesas === null ? (
-        <ActivityIndicator color={cores.destaque} accessibilityLabel="Carregando as despesas" />
+        <Esqueleto rotulo="Carregando as despesas" />
       ) : despesas.length === 0 ? (
         <Texto cor={cores.textoSecundario}>Não há despesas em {periodo.rotulo}.</Texto>
       ) : (

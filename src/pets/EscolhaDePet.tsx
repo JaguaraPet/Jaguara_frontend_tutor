@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { Modal, Pressable, ScrollView, View } from 'react-native';
-import { Botao, Icone, Texto } from '../componentes';
+import { Pressable, View } from 'react-native';
+import { Gaveta, Icone, Texto } from '../componentes';
 import { criarEstilos } from '../tema/estilos';
 import { cores, espaco } from '../tema/tokens';
 import { FotoPet } from './FotoPet';
@@ -74,12 +74,8 @@ export function EscolhaDePet({ pets, petId, aoMudar }: Props) {
         <Icone nome="chevron-down" tamanho={20} cor={cores.textoSecundario} />
       </Pressable>
 
-      <Modal visible={aberta} transparent animationType="fade" onRequestClose={() => setAberta(false)}>
-        <Pressable style={estilos.fundo} onPress={() => setAberta(false)} accessibilityLabel="Fechar a escolha de pet">
-          <Pressable style={estilos.janela} onPress={() => undefined}>
-            <Texto variante="titulo2">Ver o dia de qual pet?</Texto>
-            <ScrollView style={estilos.lista} contentContainerStyle={{ gap: espaco.xs }}>
-              {[{ id: '', nome: 'Todos os pets' } as PetEscolhivel, ...ordenados].map((p) => {
+      <Gaveta aberta={aberta} titulo="Ver o dia de qual pet?" aoFechar={() => setAberta(false)}>
+{[{ id: '', nome: 'Todos os pets' } as PetEscolhivel, ...ordenados].map((p) => {
                 const ativo = petId === p.id;
                 return (
                   <Pressable
@@ -107,11 +103,7 @@ export function EscolhaDePet({ pets, petId, aoMudar }: Props) {
                   </Pressable>
                 );
               })}
-            </ScrollView>
-            <Botao titulo="Fechar" variante="texto" onPress={() => setAberta(false)} />
-          </Pressable>
-        </Pressable>
-      </Modal>
+      </Gaveta>
     </>
   );
 }

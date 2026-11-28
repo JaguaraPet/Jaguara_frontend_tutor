@@ -60,6 +60,13 @@
           /* Faz o que é "fixo na tela" (botões flutuantes, avisos) ficar dentro do celular. */
           transform: translateZ(0);
         }
+        /* Janelas e gavetas (Modal) nascem fora do #root: o script abaixo as encaixa na tela do celular. */
+        body > div:not(#root) {
+          position: fixed;
+        }
+        body > .janela-no-celular > * {
+          pointer-events: auto;
+        }
         body::after {
           content: 'Versão para celular. No seu telefone, o Jaguara abre em tela cheia.';
           font-size: 13px;
@@ -73,6 +80,38 @@
     <noscript>Ative o JavaScript para usar o Jaguara.</noscript>
     <div id="root"></div>
     <script>
+      // No computador, as janelas e gavetas (o Modal do React Native na web cria um div direto no body)
+      // ficam dentro da tela do celular, e não esticadas na janela do navegador.
+      (function () {
+        var moldura = window.matchMedia('(min-width: 768px) and (min-height: 640px)');
+        var raiz = document.getElementById('root');
+        var BORDA = 10;
+        function encaixar(el) {
+          if (!moldura.matches) {
+            el.classList.remove('janela-no-celular');
+            el.removeAttribute('style');
+            return;
+          }
+          var r = raiz.getBoundingClientRect();
+          el.classList.add('janela-no-celular');
+          el.style.cssText =
+            'position:fixed;z-index:10;overflow:hidden;pointer-events:none;border-radius:38px;transform:translateZ(0);' +
+            'left:' + (r.left + BORDA) + 'px;top:' + (r.top + BORDA) + 'px;' +
+            'width:' + (r.width - 2 * BORDA) + 'px;height:' + (r.height - 2 * BORDA) + 'px;';
+        }
+        function janelas() {
+          return Array.prototype.filter.call(document.body.children, function (el) {
+            return el.tagName === 'DIV' && el !== raiz;
+          });
+        }
+        function encaixarTodas() {
+          janelas().forEach(encaixar);
+        }
+        new MutationObserver(encaixarTodas).observe(document.body, { childList: true });
+        window.addEventListener('resize', encaixarTodas);
+        if (window.ResizeObserver) new ResizeObserver(encaixarTodas).observe(raiz);
+      })();
+
       // No computador, clicar e arrastar rola a tela e os carrosséis como o dedo no celular.
       // Só para o mouse: toque e caneta seguem o comportamento normal do navegador.
       (function () {

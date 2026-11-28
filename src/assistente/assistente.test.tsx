@@ -60,7 +60,7 @@ describe('PANTERA e assistente virtual no app (UC-43)', () => {
 
     await fireEvent.changeText(screen.getByLabelText('Sua pergunta'), 'Quantos passeios?');
     await fireEvent.press(screen.getByRole('button', { name: 'Enviar' }));
-    expect(await screen.findByText('O assistente está respondendo…')).toBeOnTheScreen();
+    expect(await screen.findByText('A Pantera está respondendo…')).toBeOnTheScreen();
     await act(async () => {
       await jest.advanceTimersByTimeAsync(3500);
     });

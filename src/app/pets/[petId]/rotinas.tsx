@@ -1,9 +1,9 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { api } from '../../../api/cliente';
 import type { components } from '../../../api/esquema';
-import { Alerta, Botao, Campo, Cartao, Icone, Opcoes, Tela, Texto } from '../../../componentes';
+import { Alerta, Botao, Campo, Cartao, Esqueleto, Gaveta, Icone, Opcoes, Tela, Texto, Vazio } from '../../../componentes';
 import type { NomeIcone } from '../../../componentes';
 import { mensagemDaApi } from '../../../pets/erros';
 import { cores, espaco } from '../../../tema/tokens';
@@ -131,16 +131,16 @@ export default function Rotinas() {
 
   if (rotinas === null) {
     return (
-      <Tela titulo="Rotinas">
-        <ActivityIndicator color={cores.destaque} accessibilityLabel="Carregando as rotinas" />
+      <Tela aoAtualizar={() => setVersao((v) => v + 1)} titulo="Rotinas">
+        <Esqueleto rotulo="Carregando as rotinas" />
       </Tela>
     );
   }
 
   return (
-    <Tela titulo="Rotinas" subtitulo="O que se repete no cuidado do pet. Aparece no Início e manda lembrete para a família.">
+    <Tela aoAtualizar={() => setVersao((v) => v + 1)} acao={{ rotulo: 'Criar do zero', aoTocar: () => setRascunho({ ...vazio }) }} titulo="Rotinas" subtitulo="O que se repete no cuidado do pet. Aparece no Início e manda lembrete para a família.">
       {rotinas.length === 0 && !rascunho && (
-        <Texto cor={cores.textoSecundario}>Nenhuma rotina ainda. Comece por um modelo abaixo.</Texto>
+        <Vazio icone="repeat" titulo="Nenhuma rotina ainda. Comece por um modelo abaixo." />
       )}
       {rotinas.map((r) => (
         <Cartao key={r.id} titulo={r.titulo} icone={ICONE[r.tipo]} subtitulo={descreverRegra(r)}>
@@ -148,8 +148,31 @@ export default function Rotinas() {
         </Cartao>
       ))}
 
-      {rascunho ? (
-        <Cartao titulo="Nova rotina">
+        <>
+          <Texto variante="titulo2">Começar por um modelo</Texto>
+          <View style={estilos.modelos}>
+            {modelos.map((m) => (
+              <Pressable
+                key={m.tipo}
+                accessibilityRole="button"
+                onPress={() => usarModelo(m)}
+                style={({ pressed }) => [estilos.modelo, pressed && { backgroundColor: cores.superficie }]}
+              >
+                <View style={estilos.modeloCabeca}>
+                  <Icone nome={ICONE[m.tipo]} tamanho={20} cor={cores.secundaria} />
+                  <Texto style={estilos.modeloTitulo}>{m.titulo}</Texto>
+                </View>
+                <Texto variante="legenda" cor={cores.textoSecundario}>
+                  {m.descricao}
+                </Texto>
+              </Pressable>
+            ))}
+          </View>
+          <Botao titulo="Criar do zero" variante="secundaria" larguraTotal onPress={() => setRascunho({ ...vazio })} />
+        </>
+      <Gaveta aberta={!!rascunho} titulo="Nova rotina" aoFechar={() => setRascunho(null)}>
+        {rascunho && (
+          <>
           <Campo rotulo="Nome" value={rascunho.titulo} onChangeText={(t) => setRascunho({ ...rascunho, titulo: t })} />
           <Opcoes
             rotulo="Quando"
@@ -199,31 +222,9 @@ export default function Rotinas() {
             <Botao titulo="Salvar rotina" carregando={salvando} onPress={() => void salvar()} />
             <Botao titulo="Cancelar" variante="texto" onPress={() => setRascunho(null)} />
           </View>
-        </Cartao>
-      ) : (
-        <>
-          <Texto variante="titulo2">Começar por um modelo</Texto>
-          <View style={estilos.modelos}>
-            {modelos.map((m) => (
-              <Pressable
-                key={m.tipo}
-                accessibilityRole="button"
-                onPress={() => usarModelo(m)}
-                style={({ pressed }) => [estilos.modelo, pressed && { backgroundColor: cores.superficie }]}
-              >
-                <View style={estilos.modeloCabeca}>
-                  <Icone nome={ICONE[m.tipo]} tamanho={20} cor={cores.secundaria} />
-                  <Texto style={estilos.modeloTitulo}>{m.titulo}</Texto>
-                </View>
-                <Texto variante="legenda" cor={cores.textoSecundario}>
-                  {m.descricao}
-                </Texto>
-              </Pressable>
-            ))}
-          </View>
-          <Botao titulo="Criar do zero" variante="secundaria" larguraTotal onPress={() => setRascunho({ ...vazio })} />
-        </>
-      )}
+          </>
+        )}
+      </Gaveta>
       <Texto variante="legenda" cor={cores.textoSecundario}>
         Os modelos são só atalhos. A frequência de antipulgas, vermífugo e banho é a que o veterinário do seu pet indicar.
       </Texto>

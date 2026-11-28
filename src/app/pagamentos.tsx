@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { api } from '../api/cliente';
 import type { components } from '../api/esquema';
-import { Alerta, Botao, Campo, Cartao, Opcoes, Tela, Texto } from '../componentes';
+import { Alerta, Botao, Campo, Cartao, Esqueleto, Opcoes, Tela, Texto, Vazio } from '../componentes';
 import { mensagemDaApi } from '../pets/erros';
 import { cores, espaco } from '../tema/tokens';
 
@@ -81,7 +81,7 @@ export default function Pagamentos() {
   }
 
   return (
-    <Tela titulo="Pagamentos" subtitulo="Serviços e assinatura pagos pelo app.">
+    <Tela aoAtualizar={() => setVersao((v) => v + 1)} titulo="Pagamentos" subtitulo="Serviços e assinatura pagos pelo app.">
       {aviso && <Alerta tipo={aviso.tipo} titulo={aviso.titulo} mensagem={aviso.mensagem} />}
       <Opcoes<Filtro>
         rotulo="Mostrar"
@@ -93,10 +93,10 @@ export default function Pagamentos() {
         }}
       />
       {lista === null ? (
-        <ActivityIndicator color={cores.destaque} accessibilityLabel="Carregando os pagamentos" />
+        <Esqueleto rotulo="Carregando os pagamentos" />
       ) : lista.length === 0 ? (
         <>
-          <Texto cor={cores.textoSecundario}>Nenhum pagamento encontrado para o filtro selecionado.</Texto>
+          <Vazio icone="credit-card-search-outline" titulo="Nenhum pagamento encontrado para o filtro selecionado." />
           {filtro !== 'TODOS' && <Botao titulo="Limpar filtro" variante="texto" onPress={() => setFiltro('TODOS')} />}
         </>
       ) : (

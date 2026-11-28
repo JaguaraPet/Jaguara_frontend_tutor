@@ -2,10 +2,10 @@ import { getDocumentAsync } from 'expo-document-picker';
 import { Image } from 'expo-image';
 import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { api } from '../../../api/cliente';
 import type { components } from '../../../api/esquema';
-import { Alerta, Botao, Campo, Tela, Texto } from '../../../componentes';
+import { Alerta, Botao, Campo, Esqueleto, Tela, Texto, Vazio } from '../../../componentes';
 import { mensagemDaApi } from '../../../pets/erros';
 import { cores, espaco } from '../../../tema/tokens';
 
@@ -82,14 +82,14 @@ export default function Album() {
   }
 
   return (
-    <Tela titulo="Álbum" subtitulo="As fotos que a família guarda. Elas aparecem também na linha do tempo.">
+    <Tela aoAtualizar={() => setVersao((v) => v + 1)} titulo="Álbum" subtitulo="As fotos que a família guarda. Elas aparecem também na linha do tempo.">
       {erro && <Alerta tipo="erro" titulo="Foto não enviada" mensagem={erro} />}
       <Campo rotulo="Legenda (opcional)" value={legenda} onChangeText={setLegenda} maxLength={200} />
       <Botao titulo="Adicionar foto" carregando={enviando} onPress={() => void escolher()} larguraTotal />
       {fotos === null ? (
-        <ActivityIndicator color={cores.destaque} accessibilityLabel="Carregando o álbum" />
+        <Esqueleto rotulo="Carregando o álbum" />
       ) : fotos.length === 0 ? (
-        <Texto cor={cores.textoSecundario}>Nenhuma foto ainda. Que tal a primeira?</Texto>
+        <Vazio icone="image-multiple-outline" titulo="Nenhuma foto ainda. Que tal a primeira?" />
       ) : (
         <View style={estilos.grade}>
           {fotos.map((f) => (

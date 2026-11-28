@@ -1,9 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator } from 'react-native';
-import { Alerta, Botao, Tela } from '../componentes';
+import { Alerta, Botao, Esqueleto, Tela } from '../componentes';
 import { sessao } from '../sessao/sessao';
-import { cores } from '../tema/tokens';
 
 /**
  * Entrada do "Ver como tutor" da demonstração: o link da Enterprise traz um código de uso único
@@ -34,7 +32,7 @@ export default function EntrarNaDemonstracao() {
           <Botao titulo="Ir para o início" variante="secundaria" onPress={() => router.replace('/')} />
         </>
       ) : (
-        <ActivityIndicator color={cores.destaque} accessibilityLabel="Entrando na demonstração" />
+        <Esqueleto rotulo="Entrando na demonstração" />
       )}
     </Tela>
   );

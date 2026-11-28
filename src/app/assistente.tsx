@@ -1,9 +1,9 @@
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { View } from 'react-native';
 import { api } from '../api/cliente';
 import type { components } from '../api/esquema';
-import { Alerta, Botao, Campo, Opcoes, Tela, Texto } from '../componentes';
+import { Alerta, Botao, Compositor, Esqueleto, Opcoes, Tela, Texto } from '../componentes';
 import { useUsuario } from '../sessao/useUsuario';
 import { cores, espaco, raio } from '../tema/tokens';
 import { criarEstilos } from '../tema/estilos';
@@ -76,7 +76,7 @@ export default function Assistente() {
       });
       if (!montado.current) return;
       if (response.status === 402) return setEstado({ tipo: 'sem-plano' });
-      if (error || !data?.id) return setEstado({ tipo: 'erro', mensagem: 'Não deu para abrir o assistente agora.' });
+      if (error || !data?.id) return setEstado({ tipo: 'erro', mensagem: 'Não deu para abrir a Pantera agora.' });
       const historico = await api.GET('/conversas/{conversaId}/mensagens', {
         params: { path: { conversaId: data.id } },
       });
@@ -118,18 +118,18 @@ export default function Assistente() {
 
   if (estado.tipo === 'carregando') {
     return (
-      <Tela titulo="Assistente virtual">
-        <ActivityIndicator color={cores.destaque} accessibilityLabel="Abrindo o assistente" />
+      <Tela titulo="Pantera">
+        <Esqueleto rotulo="Abrindo a Pantera" />
       </Tela>
     );
   }
   if (estado.tipo === 'sem-plano') {
     return (
-      <Tela titulo="Assistente virtual">
+      <Tela titulo="Pantera">
         <Alerta
           tipo="info"
           titulo="Recurso do plano PANTERA"
-          mensagem="O assistente responde dúvidas do dia a dia do seu pet. Assine o PANTERA para conversar."
+          mensagem="A Pantera, assistente virtual do Jaguara, responde dúvidas do dia a dia do seu pet. Assine o PANTERA para conversar com ela."
         />
         <Botao titulo="Tornar-se membro" larguraTotal onPress={() => router.push('/pantera')} />
       </Tela>
@@ -137,14 +137,27 @@ export default function Assistente() {
   }
   if (estado.tipo === 'erro') {
     return (
-      <Tela titulo="Assistente virtual">
-        <Alerta tipo="erro" titulo="Assistente indisponível" mensagem={estado.mensagem} />
+      <Tela titulo="Pantera">
+        <Alerta tipo="erro" titulo="Pantera indisponível" mensagem={estado.mensagem} />
       </Tela>
     );
   }
 
   return (
-    <Tela titulo="Assistente virtual" subtitulo="Orienta, mas não substitui o veterinário.">
+    <Tela
+      titulo="Pantera"
+      subtitulo="A assistente virtual do Jaguara. Orienta, mas não substitui o veterinário."
+      rodape={
+        <Compositor
+          rotulo="Sua pergunta"
+          placeholder="Escreva a sua dúvida sobre o pet"
+          valor={texto}
+          aoMudar={setTexto}
+          desativado={aguardando}
+          aoEnviar={() => void enviar()}
+        />
+      }
+    >
       {pets && pets.length > 1 && (
         <Opcoes
           rotulo="Sobre qual pet"
@@ -163,7 +176,7 @@ export default function Assistente() {
           return (
             <View key={m.id} style={[estilos.balao, minha ? estilos.minha : estilos.dele]}>
               <Texto variante="legenda" negrito cor={minha ? cores.sobrePrimaria : cores.textoSecundario}>
-                {minha ? 'Você' : 'Assistente'}
+                {minha ? 'Você' : 'Pantera'}
               </Texto>
               <Texto cor={minha ? cores.sobrePrimaria : cores.texto}>{minha ? m.conteudo : textoSimples(m.conteudo ?? '')}</Texto>
             </View>
@@ -171,7 +184,7 @@ export default function Assistente() {
         })}
         {aguardando && (
           <Texto variante="legenda" cor={cores.textoSecundario}>
-            O assistente está respondendo…
+            A Pantera está respondendo…
           </Texto>
         )}
       </View>
@@ -185,15 +198,6 @@ export default function Assistente() {
           ))}
         </View>
       )}
-      <Campo
-        rotulo="Sua pergunta"
-        value={texto}
-        onChangeText={setTexto}
-        multiline
-        maxLength={4000}
-        placeholder="Escreva a sua dúvida sobre o pet"
-      />
-      <Botao titulo="Enviar" larguraTotal disabled={aguardando || !texto.trim()} onPress={() => void enviar()} />
     </Tela>
   );
 }

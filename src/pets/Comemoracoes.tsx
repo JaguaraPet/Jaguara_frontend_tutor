@@ -1,8 +1,8 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Image, ScrollView, Share, View } from 'react-native';
+import { Image, Share, View } from 'react-native';
 import type { components } from '../api/esquema';
-import { Botao, Texto } from '../componentes';
+import { Botao, RolagemLateral, Texto } from '../componentes';
 import { criarEstilos } from '../tema/estilos';
 import { cores, espaco, raio } from '../tema/tokens';
 import { FotoPet } from './FotoPet';
@@ -83,16 +83,14 @@ export function Comemoracoes({ celebracoes, fotos = {} }: Props) {
   return (
     <View onLayout={(e) => setLargura(e.nativeEvent.layout.width)}>
       {largura > 0 && (
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
+        <RolagemLateral
           snapToInterval={largura * 0.86 + espaco.md}
           decelerationRate="fast"
           contentContainerStyle={{ gap: espaco.md }}
           accessibilityLabel="Comemorações de hoje"
         >
           {celebracoes.map(cartao)}
-        </ScrollView>
+        </RolagemLateral>
       )}
     </View>
   );

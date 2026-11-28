@@ -1,13 +1,12 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+
 import { valoresDoEvento } from '../../agenda/agenda';
 import type { ValoresEvento } from '../../agenda/agenda';
 import { FormularioEvento } from '../../agenda/FormularioEvento';
 import { api } from '../../api/cliente';
-import { Alerta, Botao, Tela } from '../../componentes';
+import { Alerta, avisar, Botao, Confirmacao, Esqueleto, Tela } from '../../componentes';
 import { mensagemDaApi } from '../../pets/erros';
-import { cores, espaco } from '../../tema/tokens';
 
 /**
  * Alterar ou excluir um evento do calendário do pet (UC-10). Só eventos criados pelo tutor;
@@ -45,6 +44,7 @@ export default function AlterarEvento() {
       setConfirmando(false);
       return;
     }
+    avisar('Evento excluído');
     router.back();
   }
 
@@ -58,7 +58,7 @@ export default function AlterarEvento() {
   if (!valores) {
     return (
       <Tela titulo="Alterar evento">
-        <ActivityIndicator color={cores.destaque} accessibilityLabel="Carregando o evento" />
+        <Esqueleto rotulo="Carregando o evento" />
       </Tela>
     );
   }
@@ -74,25 +74,20 @@ export default function AlterarEvento() {
         aoSalvar={async (corpo) => {
           const { error } = await api.PUT('/eventos/{eventoId}', { params: { path: { eventoId } }, body: corpo });
           if (error) return mensagemDaApi(error);
+          avisar('Evento alterado');
           router.back();
           return null;
         }}
       />
-      {confirmando ? (
-        <>
-          <Alerta tipo="alerta" titulo={`Excluir "${valores.titulo}"?`} mensagem="O lembrete deste evento também é cancelado." />
-          <View style={estilos.acoes}>
-            <Botao titulo="Excluir" variante="perigo" onPress={() => void excluir()} />
-            <Botao titulo="Manter" variante="texto" onPress={() => setConfirmando(false)} />
-          </View>
-        </>
-      ) : (
-        <Botao titulo="Excluir evento" variante="texto" onPress={() => setConfirmando(true)} />
-      )}
+      <Botao titulo="Excluir evento" variante="texto" onPress={() => setConfirmando(true)} />
+      <Confirmacao
+        aberta={confirmando}
+        titulo={`Excluir "${valores.titulo}"?`}
+        mensagem="O lembrete deste evento também é cancelado."
+        confirmar="Excluir"
+        aoConfirmar={() => void excluir()}
+        aoCancelar={() => setConfirmando(false)}
+      />
     </Tela>
   );
 }
-
-const estilos = StyleSheet.create({
-  acoes: { flexDirection: 'row', gap: espaco.sm },
-});

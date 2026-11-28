@@ -1,9 +1,9 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { api } from '../../../api/cliente';
 import type { components } from '../../../api/esquema';
-import { Alerta, Botao, Campo, Cartao, Opcoes, Tela, Texto } from '../../../componentes';
+import { Alerta, Botao, Campo, Cartao, Confirmacao, Esqueleto, Gaveta, Opcoes, Tela, Texto, Vazio } from '../../../componentes';
 import { hojeBrasilia } from '../../../pets/datas';
 import { mensagemDaApi } from '../../../pets/erros';
 import { dataBr, dataIso, mascararData } from '../../../pets/formulario';
@@ -104,11 +104,13 @@ export default function Alergias() {
   }
 
   return (
-    <Tela titulo="Alergias e restrições" subtitulo="As graves aparecem em destaque no perfil do pet.">
+    <Tela aoAtualizar={() => setVersao((v) => v + 1)} acao={{ rotulo: 'Registrar alergia ou restrição', aoTocar: () => abrir() }} titulo="Alergias e restrições" subtitulo="As graves aparecem em destaque no perfil do pet.">
       {aviso && <Alerta tipo={aviso.tipo} titulo={aviso.titulo} mensagem={aviso.mensagem} />}
-      {!editando && <Botao titulo="Registrar alergia ou restrição" larguraTotal onPress={() => abrir()} />}
-      {editando && (
-        <Cartao titulo={editando === 'nova' ? 'Nova alergia ou restrição' : 'Alterar'}>
+      <Gaveta
+        aberta={!!editando}
+        titulo={editando === 'nova' ? 'Nova alergia ou restrição' : 'Alterar'}
+        aoFechar={() => setEditando(null)}
+      >
           <Opcoes rotulo="Tipo" opcoes={TIPOS.map((t) => ({ valor: t, rotulo: TIPO_ALERGIA[t]! }))} valor={tipo} aoMudar={setTipo} />
           <Campo rotulo="A que o pet reage" value={descricao} onChangeText={setDescricao} erro={erros.descricao} />
           <Opcoes
@@ -127,13 +129,12 @@ export default function Alergias() {
           <Campo rotulo="Observações (opcional)" value={observacoes} onChangeText={setObservacoes} multiline />
           <Botao titulo="Salvar" larguraTotal carregando={salvando} onPress={() => void salvar()} />
           <Botao titulo="Cancelar" variante="texto" onPress={() => setEditando(null)} />
-        </Cartao>
-      )}
+      </Gaveta>
 
       {lista === null ? (
-        <ActivityIndicator color={cores.destaque} accessibilityLabel="Carregando as alergias" />
+        <Esqueleto rotulo="Carregando as alergias" />
       ) : lista.length === 0 ? (
-        <Texto cor={cores.textoSecundario}>Nenhuma alergia ou restrição registrada.</Texto>
+        <Vazio icone="shield-check-outline" titulo="Nenhuma alergia ou restrição registrada." />
       ) : (
         lista.map((a) => (
           <Cartao
@@ -149,12 +150,15 @@ export default function Alergias() {
               </Texto>
             )}
             {a.observacoes ? <Texto variante="legenda">{a.observacoes}</Texto> : null}
-            {excluir === a.id ? (
-              <View style={estilos.acoes}>
-                <Botao titulo="Confirmar exclusão" variante="perigo" onPress={() => void confirmarExclusao(a)} />
-                <Botao titulo="Manter" variante="texto" onPress={() => setExcluir(null)} />
-              </View>
-            ) : (
+            <Confirmacao
+              aberta={excluir === a.id}
+              titulo={`Excluir ${a.descricao}?`}
+              mensagem="O alerta some do perfil do pet para todos que o veem."
+              confirmar="Confirmar exclusão"
+              aoConfirmar={() => void confirmarExclusao(a)}
+              aoCancelar={() => setExcluir(null)}
+            />
+            {(
               <View style={estilos.acoes}>
                 <Botao titulo="Alterar" variante="texto" accessibilityLabel={`Alterar ${a.descricao}`} onPress={() => abrir(a)} />
                 <Botao titulo="Excluir" variante="texto" accessibilityLabel={`Excluir ${a.descricao}`} onPress={() => setExcluir(a.id!)} />

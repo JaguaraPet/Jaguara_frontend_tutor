@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Switch, View } from 'react-native';
+import { StyleSheet, Switch, View } from 'react-native';
 import { TIPOS_EVENTO } from '../agenda/agenda';
 import { api } from '../api/cliente';
 import type { components } from '../api/esquema';
-import { Alerta, Cartao, Opcoes, Tela, Texto } from '../componentes';
+import { Alerta, Cartao, Esqueleto, Opcoes, Tela, Texto, Vazio } from '../componentes';
 import { mensagemDaApi } from '../pets/erros';
 import { cores, espaco } from '../tema/tokens';
 
@@ -70,12 +70,12 @@ export default function Notificacoes() {
 
       {aba === 'AVISOS' &&
         (avisos === null ? (
-          <ActivityIndicator color={cores.destaque} accessibilityLabel="Carregando as notificações" />
+          <Esqueleto rotulo="Carregando as notificações" />
         ) : (
           <>
             <Texto variante="titulo2">Próximos lembretes</Texto>
             {programados.length === 0 ? (
-              <Texto cor={cores.textoSecundario}>Nenhum lembrete programado.</Texto>
+              <Vazio icone="bell-sleep-outline" titulo="Nenhum lembrete programado." />
             ) : (
               programados.map((n) => (
                 <Cartao key={n.id} titulo={n.titulo} subtitulo={quando(n.dataProgramada)}>
@@ -85,7 +85,7 @@ export default function Notificacoes() {
             )}
             <Texto variante="titulo2">Recebidos</Texto>
             {recebidos.length === 0 ? (
-              <Texto cor={cores.textoSecundario}>Nenhum aviso recebido ainda.</Texto>
+              <Vazio icone="bell-outline" titulo="Nenhum aviso recebido ainda." />
             ) : (
               recebidos.map((n) => (
                 <Cartao key={n.id} titulo={n.titulo} subtitulo={quando(n.dataEnvio)}>

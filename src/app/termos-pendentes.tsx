@@ -1,13 +1,11 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator } from 'react-native';
 import { api } from '../api/cliente';
 import type { components } from '../api/esquema';
-import { Alerta, Botao, Cartao, Tela, Texto } from '../componentes';
+import { Alerta, Botao, Cartao, Esqueleto, Tela, Texto } from '../componentes';
 import { mensagemDaApi } from '../pets/erros';
 import { pendentes } from '../privacidade/termos';
 import { sessao } from '../sessao/sessao';
-import { cores } from '../tema/tokens';
 
 type Consentimento = components['schemas']['Consentimento'];
 type Termo = components['schemas']['Termo'];
@@ -46,7 +44,7 @@ export default function TermosPendentes() {
   if (termos === null) {
     return (
       <Tela titulo="Termos atualizados">
-        <ActivityIndicator color={cores.destaque} accessibilityLabel="Carregando os termos" />
+        <Esqueleto rotulo="Carregando os termos" />
       </Tela>
     );
   }

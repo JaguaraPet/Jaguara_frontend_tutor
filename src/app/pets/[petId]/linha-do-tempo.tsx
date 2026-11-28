@@ -3,10 +3,10 @@ import { Image } from 'expo-image';
 import { useLocalSearchParams } from 'expo-router';
 import type { ComponentProps } from 'react';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { View } from 'react-native';
 import { api } from '../../../api/cliente';
 import type { components } from '../../../api/esquema';
-import { Alerta, Opcoes, Tela, Texto } from '../../../componentes';
+import { Alerta, Esqueleto, Opcoes, Tela, Texto, Vazio } from '../../../componentes';
 import { cores, espaco, raio } from '../../../tema/tokens';
 import { criarEstilos } from '../../../tema/estilos';
 
@@ -58,9 +58,9 @@ export default function LinhaDoTempo() {
       {erro && <Alerta tipo="erro" titulo="Linha do tempo indisponível" />}
       <Opcoes<Filtro> rotulo="Mostrar" opcoes={FILTROS} valor={filtro} aoMudar={setFiltro} />
       {itens === null ? (
-        <ActivityIndicator color={cores.destaque} accessibilityLabel="Carregando a linha do tempo" />
+        <Esqueleto rotulo="Carregando a linha do tempo" />
       ) : visiveis.length === 0 ? (
-        <Texto cor={cores.textoSecundario}>Nada registrado ainda.</Texto>
+        <Vazio icone="timeline-text-outline" titulo="Nada registrado ainda." />
       ) : (
         <View style={estilos.lista}>
           {visiveis.map((i, n) => {
