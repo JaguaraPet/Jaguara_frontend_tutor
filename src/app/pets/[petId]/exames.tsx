@@ -1,6 +1,6 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { api } from '../../../api/cliente';
 import type { components } from '../../../api/esquema';
 import { Alerta, Botao, Campo, Cartao, Opcoes, Tela, Texto } from '../../../componentes';
@@ -8,12 +8,12 @@ import { hojeBrasilia } from '../../../pets/datas';
 import { mensagemDaApi } from '../../../pets/erros';
 import { dataBr, dataIso, mascararData } from '../../../pets/formulario';
 import { abrirDocumento } from '../../../saude/arquivos';
-import { cores } from '../../../tema/tokens';
+import { cores, espaco } from '../../../tema/tokens';
 
 type Exame = components['schemas']['Exame'];
 type Documento = components['schemas']['Documento'];
 
-/** Exames do pet (UC-36): histórico e registro com laudo dos documentos do pet. */
+/** Exames do pet (UC-36): histórico, registro com laudo dos documentos do pet, alterar e excluir. */
 export default function Exames() {
   const { petId } = useLocalSearchParams<{ petId: string }>();
   const [hoje] = useState(() => hojeBrasilia());
@@ -29,6 +29,9 @@ export default function Exames() {
   const [salvando, setSalvando] = useState(false);
   const [aviso, setAviso] = useState<{ tipo: 'sucesso' | 'erro'; titulo: string; mensagem?: string } | null>(null);
   const [versao, setVersao] = useState(0);
+  /** Exame em edição; null quando o formulário é de um exame novo. */
+  const [editando, setEditando] = useState<string | null>(null);
+  const [excluindo, setExcluindo] = useState<Exame | null>(null);
 
   useEffect(() => {
     let ativo = true;
@@ -54,27 +57,58 @@ export default function Exames() {
     setErros(encontrados);
     if (Object.keys(encontrados).length > 0 || !iso) return;
     setSalvando(true);
-    const { error } = await api.POST('/pets/{petId}/exames', {
-      params: { path: { petId } },
-      body: {
-        tipoExame: tipo.trim(),
-        dataRealizacao: iso,
-        ...(laboratorio.trim() ? { laboratorio: laboratorio.trim() } : {}),
-        ...(resultado.trim() ? { resultado: resultado.trim() } : {}),
-        ...(documentoId ? { documentoId } : {}),
-      },
-    });
+    const corpo = {
+      tipoExame: tipo.trim(),
+      dataRealizacao: iso,
+      ...(laboratorio.trim() ? { laboratorio: laboratorio.trim() } : {}),
+      ...(resultado.trim() ? { resultado: resultado.trim() } : {}),
+      ...(documentoId ? { documentoId } : {}),
+    };
+    const { error } = editando
+      ? await api.PUT('/exames/{exameId}', { params: { path: { exameId: editando } }, body: corpo })
+      : await api.POST('/pets/{petId}/exames', { params: { path: { petId } }, body: corpo });
     setSalvando(false);
     if (error) {
-      setAviso({ tipo: 'erro', titulo: 'Exame não registrado', mensagem: mensagemDaApi(error) });
+      setAviso({ tipo: 'erro', titulo: editando ? 'Exame não alterado' : 'Exame não registrado', mensagem: mensagemDaApi(error) });
       return;
     }
-    setAviso({ tipo: 'sucesso', titulo: 'Exame registrado' });
+    setAviso({ tipo: 'sucesso', titulo: editando ? 'Exame alterado' : 'Exame registrado' });
+    fecharFormulario();
+    setVersao((n) => n + 1);
+  }
+
+  function fecharFormulario() {
     setFormulario(false);
+    setEditando(null);
     setTipo('');
+    setData(dataBr(hoje));
     setLaboratorio('');
     setResultado('');
     setDocumentoId('');
+    setErros({});
+  }
+
+  function alterar(e: Exame) {
+    setEditando(e.id ?? null);
+    setTipo(e.tipoExame ?? '');
+    setData(dataBr(e.dataRealizacao ?? hoje));
+    setLaboratorio(e.laboratorio ?? '');
+    setResultado(e.resultado ?? '');
+    setDocumentoId(e.documentoId ?? '');
+    setErros({});
+    setAviso(null);
+    setFormulario(true);
+  }
+
+  async function excluir() {
+    if (!excluindo?.id) return;
+    const { error } = await api.DELETE('/exames/{exameId}', { params: { path: { exameId: excluindo.id } } });
+    setAviso(
+      error
+        ? { tipo: 'erro', titulo: 'Exame não excluído', mensagem: mensagemDaApi(error) }
+        : { tipo: 'sucesso', titulo: `${excluindo.tipoExame} excluído do histórico` },
+    );
+    setExcluindo(null);
     setVersao((n) => n + 1);
   }
 
@@ -89,7 +123,7 @@ export default function Exames() {
       {aviso && <Alerta tipo={aviso.tipo} titulo={aviso.titulo} mensagem={aviso.mensagem} />}
       {!formulario && <Botao titulo="Registrar exame" larguraTotal onPress={() => setFormulario(true)} />}
       {formulario && (
-        <Cartao titulo="Novo exame">
+        <Cartao titulo={editando ? 'Alterar exame' : 'Novo exame'}>
           <Campo rotulo="Exame" value={tipo} onChangeText={setTipo} erro={erros.tipo} />
           <Campo
             rotulo="Data (DD/MM/AAAA)"
@@ -116,8 +150,21 @@ export default function Exames() {
             />
           )}
           <Botao titulo="Salvar exame" larguraTotal carregando={salvando} onPress={() => void salvar()} />
-          <Botao titulo="Cancelar" variante="texto" onPress={() => setFormulario(false)} />
+          <Botao titulo="Cancelar" variante="texto" onPress={fecharFormulario} />
         </Cartao>
+      )}
+      {excluindo && (
+        <>
+          <Alerta
+            tipo="alerta"
+            titulo={`Excluir ${excluindo.tipoExame}?`}
+            mensagem="O exame sai do histórico. O laudo continua em Documentos."
+          />
+          <View style={estilos.acoes}>
+            <Botao titulo="Excluir" variante="perigo" onPress={() => void excluir()} />
+            <Botao titulo="Manter" variante="texto" onPress={() => setExcluindo(null)} />
+          </View>
+        </>
       )}
 
       {lista === null ? (
@@ -132,17 +179,25 @@ export default function Exames() {
             subtitulo={[dataBr(e.dataRealizacao), e.laboratorio].filter(Boolean).join(' · ')}
           >
             {e.resultado ? <Texto>{e.resultado}</Texto> : null}
-            {e.temArquivo && e.documentoId && (
-              <Botao
-                titulo="Ver laudo"
-                variante="texto"
-                accessibilityLabel={`Ver laudo de ${e.tipoExame}`}
-                onPress={() => void verLaudo(e)}
-              />
-            )}
+            <View style={estilos.acoes}>
+              {e.temArquivo && e.documentoId && (
+                <Botao
+                  titulo="Ver laudo"
+                  variante="texto"
+                  accessibilityLabel={`Ver laudo de ${e.tipoExame}`}
+                  onPress={() => void verLaudo(e)}
+                />
+              )}
+              <Botao titulo="Alterar" variante="texto" accessibilityLabel={`Alterar ${e.tipoExame}`} onPress={() => alterar(e)} />
+              <Botao titulo="Excluir" variante="texto" accessibilityLabel={`Excluir ${e.tipoExame}`} onPress={() => setExcluindo(e)} />
+            </View>
           </Cartao>
         ))
       )}
     </Tela>
   );
 }
+
+const estilos = StyleSheet.create({
+  acoes: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco.sm },
+});

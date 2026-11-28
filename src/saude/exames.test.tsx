@@ -61,4 +61,28 @@ describe('UC-36 · Exames no app', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Salvar exame' }));
     expect(await screen.findByText('Exame não registrado')).toBeOnTheScreen();
   });
+
+  it('CT-36-03: deve alterar o exame mantendo o laudo e excluir com confirmação', async () => {
+    const exame = { id: 'e1', tipoExame: 'Hemograma', dataRealizacao: '2026-11-10', laboratorio: 'Lab Vet', temArquivo: true, documentoId: 'd1' };
+    jest.spyOn(api, 'GET').mockImplementation(((caminho: string) =>
+      resposta(caminho === '/pets/{petId}/documentos' ? [laudo] : [exame])) as never);
+    const put = jest.spyOn(api, 'PUT').mockImplementation(() => resposta(exame) as never);
+    const del = jest.spyOn(api, 'DELETE').mockImplementation(() => resposta(null, 204) as never);
+    await render(<Exames />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Alterar Hemograma' }));
+    expect(screen.getByText('Alterar exame')).toBeOnTheScreen();
+    expect(screen.getByDisplayValue('10/11/2026')).toBeOnTheScreen();
+    await fireEvent.changeText(screen.getByLabelText('Resultado (opcional)'), 'Normal');
+    await fireEvent.press(screen.getByRole('button', { name: 'Salvar exame' }));
+    expect(await screen.findByText('Exame alterado')).toBeOnTheScreen();
+    expect(put).toHaveBeenCalledWith('/exames/{exameId}', {
+      params: { path: { exameId: 'e1' } },
+      body: { tipoExame: 'Hemograma', dataRealizacao: '2026-11-10', laboratorio: 'Lab Vet', resultado: 'Normal', documentoId: 'd1' },
+    });
+
+    await fireEvent.press(await screen.findByRole('button', { name: 'Excluir Hemograma' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Excluir' }));
+    expect(del).toHaveBeenCalledWith('/exames/{exameId}', { params: { path: { exameId: 'e1' } } });
+    expect(await screen.findByText('Hemograma excluído do histórico')).toBeOnTheScreen();
+  });
 });
