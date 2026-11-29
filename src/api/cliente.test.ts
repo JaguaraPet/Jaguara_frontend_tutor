@@ -66,4 +66,27 @@ describe('api', () => {
     });
     expect(error).toMatchObject({ title: 'Não foi possível falar com o servidor' });
   });
+
+  it('aceita a resposta do fetch do Android, que não é instância da classe Response global', async () => {
+    // Como no APK: um objeto com a cara de Response, mas de outra classe.
+    const respostaDoAndroid = () => {
+      const r = new Response(JSON.stringify({ id: 'u1' }), { status: 201, headers: { 'content-type': 'application/json' } });
+      return {
+        ok: r.ok,
+        status: r.status,
+        statusText: r.statusText,
+        headers: r.headers,
+        url: r.url,
+        text: () => r.text(),
+        json: () => r.json(),
+        clone: () => r.clone(),
+      } as unknown as Response;
+    };
+    globalThis.fetch = jest.fn<typeof fetch>().mockImplementation(async () => respostaDoAndroid()) as typeof fetch;
+    const { data, error } = await api.POST('/auth/cadastro/tutor', {
+      body: { nome: 'Ana', cpf: '12345678909', email: 'ana@exemplo.com', senha: 'senha1234', aceiteTermos: true },
+    });
+    expect(error).toBeUndefined();
+    expect(data).toMatchObject({ id: 'u1' });
+  });
 });

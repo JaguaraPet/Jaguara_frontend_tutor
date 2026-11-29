@@ -46,6 +46,17 @@ export async function fetchComLimite(pedido: Request): Promise<Response> {
   }
 }
 
+/** A resposta como instância da classe Response global, que o openapi-fetch exige ao trocar a resposta. */
+export async function comoResponse(r: {
+  text(): Promise<string>;
+  status: number;
+  statusText: string;
+  headers: Headers;
+}): Promise<Response> {
+  if (r instanceof Response) return r;
+  return new Response(await r.text(), { status: r.status, statusText: r.statusText, headers: r.headers });
+}
+
 function descrever(erro: unknown): string {
   return erro instanceof Error ? `${erro.name}: ${erro.message}` : String(erro);
 }
@@ -65,16 +76,21 @@ bruto.use({
     }
     return request;
   },
-  /** Access token vencido: renova pelo refresh token e repete a requisição uma vez. */
+  /**
+   * Access token vencido: renova pelo refresh token e repete a requisição uma vez.
+   * Sem mudança, não devolve nada: no Android a resposta do fetch não é instância da classe
+   * Response global, e o openapi-fetch recusava a mesma resposta devolvida ("onResponse: must
+   * return new Response()"), o que travava o criar conta e qualquer outra chamada.
+   */
   async onResponse({ request, response }) {
     if (response.status !== 401 || repetidas.has(request) || !sessao.accessToken) {
-      return response;
+      return undefined;
     }
-    if (!(await sessao.renovar())) return response;
+    if (!(await sessao.renovar())) return undefined;
     const novamente = new Request(request, { headers: new Headers(request.headers) });
     novamente.headers.set('Authorization', `Bearer ${sessao.accessToken}`);
     repetidas.add(novamente);
-    return fetchComLimite(novamente);
+    return comoResponse(await fetchComLimite(novamente));
   },
 });
 
