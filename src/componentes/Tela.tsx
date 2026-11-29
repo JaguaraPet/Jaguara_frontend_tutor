@@ -1,8 +1,8 @@
 import { Image } from 'expo-image';
 import { router, useIsFocused } from 'expo-router';
 import type { ReactNode } from 'react';
-import { createContext, useContext, useLayoutEffect, useRef, useState } from 'react';
-import { Animated, Easing, KeyboardAvoidingView, Platform, Pressable, RefreshControl, View } from 'react-native';
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Animated, Easing, Keyboard, KeyboardAvoidingView, Platform, Pressable, RefreshControl, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { criarEstilos } from '../tema/estilos';
 import { cores, espaco } from '../tema/tokens';
@@ -138,6 +138,23 @@ export function Tela({
   const voltar = voltarPedido ?? (!naDock && (podeVoltar() || destinoSemHistorico() !== null));
   const [atualizando, setAtualizando] = useState(false);
   const [rolagem] = useState(() => new Animated.Value(0));
+  const rolador = useRef<{ scrollTo: (destino: { y: number; animated?: boolean }) => void } | null>(null);
+  const posicao = useRef(0);
+
+  // Teclado aberto: a tela sobe o bastante para o campo em uso ficar acima dele (no Android, que
+  // desenha de ponta a ponta, o sistema não encolhe a tela sozinho).
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+    const assinatura = Keyboard.addListener('keyboardDidShow', (e) => {
+      const campo = TextInput.State.currentlyFocusedInput();
+      if (!campo || !rolador.current) return;
+      campo.measureInWindow((_x, y, _largura, altura) => {
+        const sobra = y + altura + espaco.xl - e.endCoordinates.screenY;
+        if (sobra > 0) rolador.current?.scrollTo({ y: posicao.current + sobra, animated: true });
+      });
+    });
+    return () => assinatura.remove();
+  }, []);
   // Nas telas de quem está logado (abas e telas com a dock), a barra do topo é a mesma do Início.
   const barraDoApp = useContext(ContextoBarraDoApp);
   const comBarraDoApp = !!barraDoApp && (naDock || comDockGlobal);
@@ -225,8 +242,11 @@ export function Tela({
       <FundoOnca />
       {/* O voltar fica parado no topo; só o conteúdo rola por baixo dele. */}
       {!vidro && barra}
-      <KeyboardAvoidingView style={estilos.corpo} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={estilos.corpo} behavior={Platform.OS === 'web' ? undefined : 'padding'}>
       <Animated.ScrollView
+        // O tipo da ref do Animated.ScrollView não expõe o scrollTo, que existe na instância.
+        ref={rolador as never}
+        keyboardShouldPersistTaps="handled"
         contentContainerStyle={[
           estilos.conteudo,
           comBarra && estilos.conteudoComVoltar,
@@ -240,6 +260,7 @@ export function Tela({
           useNativeDriver: true,
           listener: (e: { nativeEvent: { contentOffset: { y: number } } }) => {
             const y = e.nativeEvent.contentOffset.y;
+            posicao.current = y;
             const passou = y > inicioTitulo;
             if (passou !== tituloNaBarra) setTituloNaBarra(passou);
             aoRolar?.(y);
