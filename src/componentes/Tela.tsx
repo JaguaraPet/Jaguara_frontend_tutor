@@ -3,7 +3,7 @@ import { router, useIsFocused } from 'expo-router';
 import type { ReactNode } from 'react';
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Animated, Easing, Keyboard, KeyboardAvoidingView, Platform, Pressable, RefreshControl, TextInput, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaInsetsContext, SafeAreaView } from 'react-native-safe-area-context';
 import { criarEstilos } from '../tema/estilos';
 import { cores, espaco } from '../tema/tokens';
 import { ESPACO_DA_DOCK, useComDockGlobal, useDentroDaDock } from './Dock';
@@ -138,6 +138,9 @@ export function Tela({
   const voltar = voltarPedido ?? (!naDock && (podeVoltar() || destinoSemHistorico() !== null));
   const [atualizando, setAtualizando] = useState(false);
   const [rolagem] = useState(() => new Animated.Value(0));
+  // Barra de navegação do Android (ou o indicador do iPhone): o app desenha por baixo dela, então
+  // o fim da tela, a dock e o rodapé fixo descontam essa altura para nada ficar atrás.
+  const baixo = useContext(SafeAreaInsetsContext)?.bottom ?? 0;
   const rolador = useRef<{ scrollTo: (destino: { y: number; animated?: boolean }) => void } | null>(null);
   const posicao = useRef(0);
 
@@ -251,9 +254,10 @@ export function Tela({
           estilos.conteudo,
           comBarra && estilos.conteudoComVoltar,
           vidro && estilos.conteudoComVidro,
-          (naDock || comDockGlobal) && { paddingBottom: ESPACO_DA_DOCK },
+          { paddingBottom: espaco.xl + baixo },
+          (naDock || comDockGlobal) && { paddingBottom: ESPACO_DA_DOCK + baixo },
           // Com rodapé fixo (ex.: "Reservar"), o fim da lista fica acima dele e da dock.
-          !!rodape && { paddingBottom: (naDock || comDockGlobal ? ESPACO_DA_DOCK : 0) + 104 },
+          !!rodape && { paddingBottom: (naDock || comDockGlobal ? ESPACO_DA_DOCK : 0) + 104 + baixo },
         ]}
         scrollEventThrottle={16}
         onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: rolagem } } }], {
@@ -322,7 +326,11 @@ export function Tela({
       </Animated.ScrollView>
         {vidro && barra}
         {/* O rodapé fica logo acima da dock, nunca atrás dela. */}
-        {rodape && <View style={[estilos.rodape, (naDock || comDockGlobal) && { bottom: ESPACO_DA_DOCK - espaco.sm }]}>{rodape}</View>}
+        {rodape && (
+          <View style={[estilos.rodape, { bottom: (naDock || comDockGlobal ? ESPACO_DA_DOCK - espaco.sm : espaco.md) + baixo }]}>
+            {rodape}
+          </View>
+        )}
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
