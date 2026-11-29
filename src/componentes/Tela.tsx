@@ -143,6 +143,13 @@ export function Tela({
   const baixo = useContext(SafeAreaInsetsContext)?.bottom ?? 0;
   const rolador = useRef<{ scrollTo: (destino: { y: number; animated?: boolean }) => void } | null>(null);
   const posicao = useRef(0);
+  // Posição atual da rolagem, para subir o campo acima do teclado (fora do render).
+  useEffect(() => {
+    const id = rolagem.addListener(({ value }) => {
+      posicao.current = value;
+    });
+    return () => rolagem.removeListener(id);
+  }, [rolagem]);
 
   // Teclado aberto: a tela sobe o bastante para o campo em uso ficar acima dele (no Android, que
   // desenha de ponta a ponta, o sistema não encolhe a tela sozinho).
@@ -264,7 +271,6 @@ export function Tela({
           useNativeDriver: true,
           listener: (e: { nativeEvent: { contentOffset: { y: number } } }) => {
             const y = e.nativeEvent.contentOffset.y;
-            posicao.current = y;
             const passou = y > inicioTitulo;
             if (passou !== tituloNaBarra) setTituloNaBarra(passou);
             aoRolar?.(y);
