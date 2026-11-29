@@ -42,7 +42,7 @@ export function mostraDockGlobal(caminho: string): boolean {
 export function abaDaTela(caminho: string): number {
   const indice = (nome: string) => ABAS.findIndex((a) => a.nome === nome);
   if (/^\/pets\b/.test(caminho)) return indice('pets');
-  if (/^\/(calendario|eventos|solicitacoes|solicitar|pagar)\b/.test(caminho)) return indice('agenda');
+  if (/^\/(eventos|solicitacoes|solicitar|pagar)\b/.test(caminho)) return indice('agenda');
   if (/^\/empresa\b/.test(caminho)) return indice('servicos');
   if (/^\/(configuracoes|meus-dados|pagamentos|privacidade|pantera)\b/.test(caminho)) return indice('perfil');
   if (/^\/notificacoes\b/.test(caminho)) return indice('index');

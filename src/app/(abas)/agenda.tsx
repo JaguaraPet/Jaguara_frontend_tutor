@@ -112,7 +112,6 @@ export default function Agenda() {
         // Sem pet escolhido ("Todos"), o evento novo vai para o primeiro pet; a tela mostra de quem é.
         onPress={() => router.push({ pathname: '/eventos/novo', params: { petId: petId || pets[0].id! } })}
       />
-      <Botao titulo="Trazer do Google Agenda" variante="secundaria" larguraTotal onPress={() => router.push('/calendario')} />
       {aviso && <Alerta tipo="erro" titulo={aviso} />}
       <Confirmacao
         aberta={!!excluindo}
@@ -156,7 +155,7 @@ export default function Agenda() {
                 rotuloAcessivel={e.origem === 'MANUAL' ? `Alterar ${e.titulo}` : undefined}
               >
                 {e.descricao ? <Texto>{e.descricao}</Texto> : null}
-                {e.origem !== 'CALENDARIO_EXTERNO' && new Date(e.dataHoraInicio) > new Date() && (
+                {new Date(e.dataHoraInicio) > new Date() && (
                   <Botao
                     titulo="Pôr no Google Agenda"
                     variante="texto"

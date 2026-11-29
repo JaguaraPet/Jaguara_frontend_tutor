@@ -2991,221 +2991,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/calendario-externo": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Situação do calendário externo do tutor (UC-09) */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Conta conectada, se autorizada e a última sincronização; vazio quando não há conexão. */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            /** @enum {string} */
-                            provedor?: "GOOGLE";
-                            conta?: string;
-                            autorizado?: boolean;
-                            /** Format: date-time */
-                            ultimaSincronizacao?: string;
-                        };
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        /**
-         * Desconectar o calendário externo (UC-09, RN13)
-         * @description Apaga a autorização e os compromissos importados.
-         */
-        delete: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Calendário desconectado. */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/calendario-externo/google/autorizacao": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Iniciar a autorização do Google Agenda (UC-09)
-         * @description Devolve o endereço de consentimento do Google (só leitura do calendário). O app abre no
-         *     navegador; o Google volta para a rota de retorno. Sem GOOGLE_CLIENT_ID e
-         *     GOOGLE_CLIENT_SECRET, o calendário é simulado e o endereço volta direto para a API.
-         */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Endereço de consentimento, válido por 10 minutos. */
-                201: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            /** Format: uri */
-                            url: string;
-                        };
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/calendario-externo/google/retorno": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Retorno do consentimento do Google (UC-09) */
-        get: {
-            parameters: {
-                query: {
-                    code?: string;
-                    state: string;
-                    error?: string;
-                };
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /**
-                 * @description Volta para o app em `<URL_APP>/calendario?resultado=conectado|negado|erro`. Acesso
-                 *     negado ou estado inválido não guarda nada (CT-09-02).
-                 */
-                302: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/pets/{petId}/calendario-externo/sincronizacao": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                petId: components["parameters"]["PetId"];
-            };
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Sincronizar o calendário externo com a agenda do pet (UC-09, CT-09-01)
-         * @description Importa os compromissos dos próximos 30 dias como eventos de origem CALENDARIO_EXTERNO; os que saíram do calendário externo são removidos.
-         */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    petId: components["parameters"]["PetId"];
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Resumo da sincronização. */
-                201: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            importados: number;
-                            atualizados: number;
-                            removidos: number;
-                        };
-                    };
-                };
-                404: components["responses"]["NaoEncontrado"];
-                /** @description Calendário não autorizado ou autorização revogada (RN13_SEM_AUTORIZACAO). */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["Problema"];
-                    };
-                };
-                /** @description Google Agenda indisponível (CALENDARIO_INDISPONIVEL). */
-                503: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["Problema"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/eventos/{eventoId}": {
         parameters: {
             query?: never;
@@ -10969,6 +10754,119 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/precos-plataforma": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Preços atuais das assinaturas do Jaguara (PANTERA e planos do Enterprise)
+         * @description Público. O site mostra os planos do Enterprise e o app o PANTERA sempre no preço atual.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Preços mensais. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PrecosPlataforma"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/precos-plataforma": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Preços das assinaturas do Jaguara (administração) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Preços mensais. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PrecosPlataforma"];
+                    };
+                };
+                403: components["responses"]["SemPermissao"];
+            };
+        };
+        /**
+         * Mudar os preços das assinaturas do Jaguara
+         * @description Exige o código da verificação em duas etapas na hora. Vale para as próximas cobranças e assinaturas; a renovação automática já autorizada segue no valor dela.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Código do aplicativo autenticador (ou um código de recuperação), pedido na hora para mexer em para onde vai o dinheiro. Sem a verificação em duas etapas ativa, 403 DOIS_FATORES_NECESSARIO; sem o código ou com código errado, 403 CODIGO_2FA_NECESSARIO ou CODIGO_2FA_INVALIDO. */
+                    "x-codigo-2fa": components["parameters"]["CodigoDoisFatores"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        pantera?: number;
+                        essencial?: number;
+                        equipe?: number;
+                        clinica?: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description Preços salvos. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PrecosPlataforma"];
+                    };
+                };
+                403: components["responses"]["SemPermissao"];
+                422: components["responses"]["Validacao"];
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/pagamentos/configuracao": {
         parameters: {
             query?: never;
@@ -12665,6 +12563,19 @@ export interface components {
                 descricao: string;
             }[];
         };
+        PrecosPlataforma: {
+            /** @description Preço mensal do PANTERA. */
+            pantera: number;
+            planos: {
+                plano: components["schemas"]["PlanoEmpresa"];
+                nome: string;
+                precoMensal: number;
+                usuarios: number;
+                descricao: string;
+            }[];
+            /** Format: date-time */
+            atualizadoEm?: string;
+        };
         CodigoDoisFatores: {
             codigo: string;
         };
@@ -13643,7 +13554,7 @@ export interface components {
             /** Format: uuid */
             id?: string;
             /** @enum {string} */
-            origem?: "MANUAL" | "AGENDAMENTO" | "CALENDARIO_EXTERNO";
+            origem?: "MANUAL" | "AGENDAMENTO";
             /** @description Só em agendamentos com empresa; o responsável já confirmou a presença. */
             confirmado?: boolean;
             /**
