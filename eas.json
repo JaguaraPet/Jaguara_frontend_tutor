@@ -7,17 +7,17 @@
     "previa": {
       "distribution": "internal",
       "android": { "buildType": "apk" },
-      "env": { "EXPO_PUBLIC_API_URL": "https://api.previa.jaguarapet.com.br" }
+      "env": { "EXPO_PUBLIC_API_URL": "https://api.previa.jaguarapet.com.br/v1" }
     },
     "homologacao": {
       "distribution": "internal",
       "android": { "buildType": "apk" },
-      "env": { "EXPO_PUBLIC_API_URL": "https://api.homologacao.jaguarapet.com.br" }
+      "env": { "EXPO_PUBLIC_API_URL": "https://api.homologacao.jaguarapet.com.br/v1" }
     },
     "producao": {
       "distribution": "internal",
       "android": { "buildType": "apk" },
-      "env": { "EXPO_PUBLIC_API_URL": "https://api.jaguarapet.com.br" }
+      "env": { "EXPO_PUBLIC_API_URL": "https://api.jaguarapet.com.br/v1" }
     }
   }
 }
