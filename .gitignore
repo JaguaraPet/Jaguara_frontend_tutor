@@ -41,3 +41,6 @@ example
 # generated native folders
 /ios
 /android
+
+# Firebase do Android (push): baixado do console do Firebase, fica fora do repositório
+google-services.json
