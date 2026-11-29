@@ -34,6 +34,7 @@ export default function BoasVindas() {
 const estilos = criarEstilos(() => ({
   tela: { flex: 1, backgroundColor: cores.fundo, padding: espaco.xl, justifyContent: 'space-between' },
   topo: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: espaco.sm },
-  centro: { textAlign: 'center' },
+  // Ocupa a largura toda para quebrar a linha: no Safari, centralizado sem isso, o texto passava da tela.
+  centro: { textAlign: 'center', alignSelf: 'stretch' },
   acoes: { gap: espaco.md },
 }));
