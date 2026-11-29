@@ -52,6 +52,9 @@ export default function LayoutRaiz() {
       document.documentElement.style.backgroundColor = cores.fundo;
       document.documentElement.style.colorScheme = modo === 'escuro' ? 'dark' : 'light';
       document.body.style.backgroundColor = cores.fundo;
+      // No app instalado no iPhone, a barra de status (relógio, bateria e o recorte da câmera)
+      // pinta com esta cor: igual ao fundo da tela, ela some atrás das letras certas para o tema.
+      document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute('content', cores.fundo));
     }
   }, [modo]);
 

@@ -5,9 +5,14 @@
     <meta http-equiv="X-UA-Compatible" content="IE=edge" />
     <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no, viewport-fit=cover" />
     <title>Jaguara</title>
-    <meta name="description" content="A vida do seu pet num lugar só: vacinas, remédios, rotina e agendamentos." />
-    <!-- "Adicionar à tela de início" no iPhone e no Android: abre em tela cheia, como um app instalado. -->
-    <meta name="theme-color" content="#8A4B0F" />
+    <meta name="description" content="A vida do seu pet em um lugar só: vacinas, remédios, rotina e agendamentos." />
+    <!--
+      "Adicionar à Tela de Início" no iPhone e no Android: abre em tela cheia, como um app instalado.
+      A barra de status fica na cor do fundo do tema (theme-color) e a tela começa abaixo dela e do
+      recorte da câmera; embaixo, a dock respeita a barrinha de início (viewport-fit=cover).
+    -->
+    <meta name="theme-color" content="#FAF6EC" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0B1D14" media="(prefers-color-scheme: dark)" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="Jaguara" />
@@ -22,6 +27,11 @@
         var escuro = t === 'escuro' || (t !== 'claro' && matchMedia('(prefers-color-scheme: dark)').matches);
         document.documentElement.style.backgroundColor = escuro ? '#0B1D14' : '#FAF6EC';
         document.documentElement.style.colorScheme = escuro ? 'dark' : 'light';
+        if (t === 'claro' || t === 'escuro') {
+          document.querySelectorAll('meta[name="theme-color"]').forEach(function (m) {
+            m.setAttribute('content', escuro ? '#0B1D14' : '#FAF6EC');
+          });
+        }
       } catch (e) {}
     </script>
     <style id="expo-reset">
@@ -83,13 +93,296 @@
           color: #5c554e;
         }
       }
+      /*
+       * Guia "Instalar no iPhone" (aberto pelo botão do site, com ?instalar=1). A Apple não deixa
+       * um site se instalar sozinho: o guia mostra, na própria tela, os toques do Safari.
+       */
+      #instalar {
+        position: fixed;
+        inset: 0;
+        z-index: 2147483000;
+        display: flex;
+        align-items: flex-end;
+        justify-content: center;
+        background: rgb(11 29 20 / 55%);
+        font-family: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+        color: #14130f;
+      }
+      #instalar[hidden] {
+        display: none;
+      }
+      #instalar .folha {
+        position: relative;
+        width: min(440px, calc(100% - 20px));
+        box-sizing: border-box;
+        margin: 0 0 calc(14px + env(safe-area-inset-bottom, 0px));
+        padding: 22px 20px 18px;
+        border-radius: 24px;
+        background: #faf6ec;
+        box-shadow: 0 20px 60px rgb(0 0 0 / 35%);
+      }
+      #instalar .topo {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+      #instalar .topo img {
+        width: 52px;
+        height: 52px;
+        border-radius: 12px;
+      }
+      #instalar h2 {
+        margin: 0;
+        font-size: 20px;
+        line-height: 1.2;
+      }
+      #instalar .sub {
+        margin: 2px 0 0;
+        font-size: 14px;
+        color: #43473f;
+      }
+      #instalar ol {
+        margin: 16px 0 14px;
+        padding: 0;
+        list-style: none;
+        display: grid;
+        gap: 10px;
+        counter-reset: passo;
+      }
+      #instalar li {
+        counter-increment: passo;
+        display: grid;
+        grid-template-columns: 28px 1fr;
+        gap: 10px;
+        align-items: center;
+        padding: 10px 12px;
+        border-radius: 14px;
+        background: #fff;
+        border: 1px solid rgb(31 94 59 / 18%);
+        font-size: 15px;
+        line-height: 1.4;
+      }
+      #instalar li::before {
+        content: counter(passo);
+        display: grid;
+        place-items: center;
+        width: 28px;
+        height: 28px;
+        border-radius: 50%;
+        background: #f5b301;
+        color: #14130f;
+        font-weight: 800;
+      }
+      #instalar .icone {
+        display: inline-flex;
+        vertical-align: -5px;
+        padding: 2px 5px;
+        margin: 0 2px;
+        border-radius: 6px;
+        background: #efebdd;
+        color: #0a6cff;
+      }
+      #instalar .acoes {
+        display: flex;
+        gap: 10px;
+        margin-top: 14px;
+      }
+      #instalar ol + .acoes {
+        margin-top: 0;
+      }
+      #instalar button {
+        flex: 1;
+        min-height: 46px;
+        border-radius: 999px;
+        border: 2px solid #14130f;
+        background: #fff;
+        font: inherit;
+        font-weight: 700;
+        font-size: 15px;
+        color: #14130f;
+        cursor: pointer;
+      }
+      #instalar button.principal {
+        border-color: #f5b301;
+        background: #f5b301;
+      }
+      #instalar .seta {
+        position: absolute;
+        left: 50%;
+        bottom: -12px;
+        width: 0;
+        height: 0;
+        margin-left: -12px;
+        border: 12px solid transparent;
+        border-bottom: 0;
+        border-top-color: #faf6ec;
+        animation: instalar-pulo 1.1s ease-in-out infinite;
+      }
+      #instalar.em-cima {
+        align-items: flex-start;
+      }
+      #instalar.em-cima .folha {
+        margin: calc(14px + env(safe-area-inset-top, 0px)) 0 0;
+      }
+      #instalar.em-cima .seta {
+        top: -12px;
+        bottom: auto;
+        left: auto;
+        right: 34px;
+        border-top: 0;
+        border-bottom: 12px solid #faf6ec;
+      }
+      @keyframes instalar-pulo {
+        50% {
+          transform: translateY(5px);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #instalar .seta {
+          animation: none;
+        }
+      }
+      @media (prefers-color-scheme: dark) {
+        #instalar .folha {
+          background: #0b1d14;
+          color: #faf6ec;
+        }
+        #instalar li {
+          background: #13291d;
+          border-color: rgb(168 198 134 / 34%);
+        }
+        #instalar .sub {
+          color: #cfd8c9;
+        }
+        #instalar .icone {
+          background: #1a3324;
+          color: #5aa9ff;
+        }
+        #instalar button {
+          background: #13291d;
+          color: #faf6ec;
+          border-color: #faf6ec;
+        }
+        #instalar button.principal {
+          color: #14130f;
+          border-color: #f5b301;
+          background: #f5b301;
+        }
+        #instalar .seta {
+          border-top-color: #0b1d14;
+        }
+        #instalar.em-cima .seta {
+          border-bottom-color: #0b1d14;
+        }
+      }
     </style>
   </head>
 
   <body>
     <noscript>Ative o JavaScript para usar o Jaguara.</noscript>
     <div id="root"></div>
+    <!-- Fora de um <div>: o encaixe das janelas no celular (script abaixo) só mexe em <div>. -->
+    <aside id="instalar" role="dialog" aria-modal="true" aria-labelledby="instalar-titulo" hidden>
+      <section class="folha">
+        <div class="topo">
+          <img src="/apple-touch-icon.png" alt="" width="52" height="52" />
+          <div>
+            <h2 id="instalar-titulo">Instalar o Jaguara</h2>
+            <p class="sub" id="instalar-sub">Fica na tela de início e abre em tela cheia, como um app.</p>
+          </div>
+        </div>
+        <ol id="instalar-passos"></ol>
+        <div class="acoes" id="instalar-acoes">
+          <button type="button" id="instalar-fechar">Agora não</button>
+        </div>
+        <span class="seta" aria-hidden="true"></span>
+      </section>
+    </aside>
     <script>
+      // Guia de instalação (o botão "Instalar no iPhone" do site abre esta página com ?instalar=1).
+      // No iPhone a Apple só instala pelo menu Compartilhar do navegador; o guia mostra onde tocar.
+      // No Android com Chrome, o próprio navegador oferece a instalação num toque (beforeinstallprompt).
+      (function () {
+        var url = new URL(window.location.href);
+        if (!url.searchParams.has('instalar')) return;
+        url.searchParams.delete('instalar');
+        history.replaceState(null, '', url.pathname + url.search + url.hash);
+        var instalado = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+        if (instalado) return;
+
+        var ua = navigator.userAgent;
+        var ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+        var android = /Android/.test(ua);
+        var dentroDeApp = /FBAN|FBAV|Instagram|Line\/|TikTok|Snapchat|GSA\//.test(ua);
+        var chromeIos = /CriOS/.test(ua);
+        var caixa = document.getElementById('instalar');
+        var passos = document.getElementById('instalar-passos');
+        var acoes = document.getElementById('instalar-acoes');
+        var sub = document.getElementById('instalar-sub');
+        var seta = caixa.querySelector('.seta');
+        var COMPARTILHAR =
+          '<span class="icone" aria-label="Compartilhar"><svg width="16" height="18" viewBox="0 0 16 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 12V1M4 5l4-4 4 4"/><path d="M5 8H2v11h12V8h-3"/></svg></span>';
+        var MAIS =
+          '<span class="icone" aria-label="Adicionar"><svg width="16" height="16" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="1" y="1" width="16" height="16" rx="4"/><path d="M9 5v8M5 9h8"/></svg></span>';
+        var lista = [];
+        if (ios && dentroDeApp) {
+          sub.textContent = 'O navegador de dentro deste app não instala. Abra no Safari primeiro.';
+          seta.remove();
+          lista = [
+            'Toque em <b>⋯</b> (ou no ícone de navegador) e escolha <b>Abrir no Safari</b>.',
+            'No Safari, toque em ' + COMPARTILHAR + ' <b>Compartilhar</b> e depois em ' + MAIS + ' <b>Adicionar à Tela de Início</b>.',
+          ];
+        } else if (ios) {
+          if (chromeIos) caixa.classList.add('em-cima');
+          lista = [
+            chromeIos
+              ? 'Toque em ' + COMPARTILHAR + ' <b>Compartilhar</b>, ao lado do endereço, lá em cima.'
+              : 'Toque em ' + COMPARTILHAR + ' <b>Compartilhar</b> na barra do Safari, aqui embaixo (se não aparecer, toque antes em <b>⋯</b>).',
+            'Role a lista e toque em ' + MAIS + ' <b>Adicionar à Tela de Início</b>.',
+            'Toque em <b>Adicionar</b>. Pronto: o Jaguara aparece na tela de início.',
+          ];
+        } else if (android) {
+          sub.textContent = 'No Android, você também pode baixar o app (APK) pelo site jaguarapet.com.br.';
+          seta.remove();
+        } else {
+          sub.textContent = 'Abra este endereço no celular para instalar: ' + window.location.host;
+          seta.remove();
+        }
+        lista.forEach(function (t) {
+          var li = document.createElement('li');
+          li.innerHTML = '<span>' + t + '</span>';
+          passos.appendChild(li);
+        });
+        if (!lista.length) passos.remove();
+        var fechar = function () {
+          caixa.hidden = true;
+        };
+        document.getElementById('instalar-fechar').addEventListener('click', fechar);
+        caixa.addEventListener('click', function (e) {
+          if (e.target === caixa) fechar();
+        });
+        document.addEventListener('keydown', function (e) {
+          if (e.key === 'Escape') fechar();
+        });
+        if (android) {
+          window.addEventListener('beforeinstallprompt', function (e) {
+            e.preventDefault();
+            var botao = document.createElement('button');
+            botao.type = 'button';
+            botao.className = 'principal';
+            botao.textContent = 'Instalar';
+            botao.addEventListener('click', function () {
+              e.prompt();
+              e.userChoice.finally(fechar);
+            });
+            acoes.appendChild(botao);
+          });
+        }
+        window.addEventListener('appinstalled', fechar);
+        caixa.hidden = false;
+        document.getElementById('instalar-fechar').focus();
+      })();
+
       // No computador, as janelas e gavetas (o Modal do React Native na web cria um div direto no body)
       // ficam dentro da tela do celular, e não esticadas na janela do navegador.
       (function () {
