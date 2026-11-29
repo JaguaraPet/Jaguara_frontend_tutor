@@ -226,13 +226,16 @@ export function Tela({
   // A barra flutua por cima do conteúdo, que passa por baixo dela ao rolar (como nos apps nativos).
   const vidro = comBarra;
   const [tituloNaBarra, setTituloNaBarra] = useState(false);
+  // O desfoque da barra só existe com conteúdo passando por baixo: parada no topo, o Safari do
+  // iPhone desfocava a estampa atrás dela mesmo com a barra transparente (o "borrado em cima").
+  const [comVidro, setComVidro] = useState(false);
 
   const barra = comBarra ? (
 
         <View style={[estilos.barra, vidro && estilos.barraVidro]}>
           <Animated.View
             pointerEvents="none"
-            style={[estilos.fundoBarra, estilos.fundoVidro, { opacity: fundoBarra }]}
+            style={[estilos.fundoBarra, comVidro && estilos.fundoVidro, { opacity: fundoBarra }]}
           />
           {esquerda && !voltar ? (
             esquerda
@@ -292,6 +295,7 @@ export function Tela({
             const y = e.nativeEvent.contentOffset.y;
             const passou = y > inicioTitulo;
             if (passou !== tituloNaBarra) setTituloNaBarra(passou);
+            if (y > 0 !== comVidro) setComVidro(y > 0);
             aoRolar?.(y);
           },
         })}
