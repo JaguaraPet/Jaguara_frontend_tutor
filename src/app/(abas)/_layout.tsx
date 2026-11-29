@@ -1,9 +1,11 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-import { Redirect, Tabs } from 'expo-router';
+import { Redirect, router, Tabs } from 'expo-router';
 import { useEffect, useState } from 'react';
+import { AppState } from 'react-native';
 import type { ComponentProps } from 'react';
 import { avisar } from '../../componentes';
-import { ouvirAdiamentos, registrarAparelho } from '../../notificacoes/push';
+import { atualizarNaoLidas, marcarLida } from '../../notificacoes/naoLidas';
+import { ouvirAdiamentos, ouvirAvisos, registrarAparelho } from '../../notificacoes/push';
 import { temTermoPendente } from '../../privacidade/termos';
 import { useUsuario } from '../../sessao/useUsuario';
 import { familiaPorPeso } from '../../tema/fontes';
@@ -25,6 +27,29 @@ export default function LayoutAbas() {
   // Com a sessão aberta, registra o aparelho para os lembretes por push (UC-31).
   useEffect(() => {
     if (usuarioId) void registrarAparelho().catch(() => null);
+  }, [usuarioId]);
+
+  // Número do sino e do ícone: ao entrar, ao voltar para o app e quando chega um aviso.
+  useEffect(() => {
+    if (!usuarioId) return;
+    const atualizar = () => void atualizarNaoLidas().catch(() => null);
+    atualizar();
+    const volta = AppState.addEventListener('change', (estado) => {
+      if (estado === 'active') atualizar();
+    });
+    const parar = ouvirAvisos({
+      aoChegar: atualizar,
+      // Tocou no aviso: conta como lido e abre a lista de notificações.
+      aoAbrir: (notificacaoId) => {
+        if (notificacaoId) void marcarLida(notificacaoId).catch(() => null);
+        else atualizar();
+        router.push('/notificacoes');
+      },
+    });
+    return () => {
+      volta.remove();
+      parar();
+    };
   }, [usuarioId]);
 
   // "Lembrar em 15 min" tocado no aviso: adia pela API e confirma num aviso curto.

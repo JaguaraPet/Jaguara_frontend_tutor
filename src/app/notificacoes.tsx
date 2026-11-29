@@ -4,6 +4,7 @@ import { TIPOS_EVENTO } from '../agenda/agenda';
 import { api } from '../api/cliente';
 import type { components } from '../api/esquema';
 import { avisar, Botao, Campo, Cartao, Esqueleto, Opcoes, OpcoesMultiplas, Tela, Texto, Vazio } from '../componentes';
+import { atualizarNaoLidas, marcarLida, marcarTodasLidas } from '../notificacoes/naoLidas';
 import { adiarAviso } from '../notificacoes/push';
 import { mensagemDaApi } from '../pets/erros';
 import { criarEstilos } from '../tema/estilos';
@@ -61,6 +62,8 @@ export default function Notificacoes() {
       .then(([n, c]) => {
         setAvisos(n.data ?? []);
         setConfiguracoes(c.data ?? []);
+        // A lista e o número do sino ficam iguais.
+        void atualizarNaoLidas().catch(() => null);
       })
       // Sem conexão: a tela mostra a lista vazia em vez de quebrar.
       .catch(() => setAvisos((atual) => atual ?? []));
@@ -103,8 +106,30 @@ export default function Notificacoes() {
     if (ok) setVersao((v) => v + 1);
   }
 
+  /** Abre o aviso: some o destaque de novo e o número do sino diminui. */
+  async function lida(n: Notificacao) {
+    if (n.lida) return;
+    setAvisos((lista) => lista?.map((x) => (x.id === n.id ? { ...x, lida: true } : x)) ?? null);
+    if (!(await marcarLida(n.id!))) {
+      setAvisos((lista) => lista?.map((x) => (x.id === n.id ? { ...x, lida: false } : x)) ?? null);
+      avisar('Não foi possível marcar como lida', 'erro');
+    }
+  }
+
+  async function todasLidas() {
+    const antes = avisos;
+    setAvisos((lista) => lista?.map((x) => ({ ...x, lida: true })) ?? null);
+    if (!(await marcarTodasLidas())) {
+      setAvisos(antes);
+      avisar('Não foi possível marcar como lidas', 'erro');
+      return;
+    }
+    avisar('Todas marcadas como lidas');
+  }
+
   const programados = (avisos ?? []).filter((n) => n.status === 'AGENDADA');
   const recebidos = (avisos ?? []).filter((n) => n.status === 'ENVIADA');
+  const novas = recebidos.filter((n) => !n.lida).length;
 
   return (
     <Tela titulo="Notificações">
@@ -133,13 +158,22 @@ export default function Notificacoes() {
                 </Cartao>
               ))
             )}
-            <Texto variante="titulo2">Recebidos</Texto>
+            <View style={estilos.cabecalho}>
+              <Texto variante="titulo2">{novas > 0 ? `Recebidos (${novas} ${novas === 1 ? 'nova' : 'novas'})` : 'Recebidos'}</Texto>
+              {novas > 0 && <Botao titulo="Marcar todas como lidas" variante="texto" icone="check-all" onPress={() => void todasLidas()} />}
+            </View>
             {recebidos.length === 0 ? (
               <Vazio icone="bell-outline" titulo="Nenhum aviso recebido ainda." />
             ) : (
               recebidos.map((n) => (
-                <Cartao key={n.id} titulo={n.titulo} subtitulo={quando(n.dataEnvio)}>
+                <Cartao
+                  key={n.id}
+                  titulo={n.lida ? n.titulo : `● ${n.titulo}`}
+                  subtitulo={n.lida ? quando(n.dataEnvio) : `Nova · ${quando(n.dataEnvio)}`}
+                  style={n.lida ? undefined : estilos.nova}
+                >
                   <Texto>{n.mensagem}</Texto>
+                  {!n.lida && <Botao titulo="Marcar como lida" variante="texto" icone="check" onPress={() => void lida(n)} />}
                   <View style={estilos.adiar}>
                     <Texto variante="legenda" cor={cores.textoSecundario}>
                       Lembrar de novo
@@ -262,6 +296,9 @@ function PreferenciaDoTipo({
 }
 
 const estilos = criarEstilos(() => ({
+  cabecalho: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: espaco.xs },
+  // Aviso ainda não aberto: borda de destaque, como o número do sino.
+  nova: { borderColor: cores.destaque, borderWidth: 2 },
   adiar: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espaco.xs },
   outro: { gap: espaco.sm },
   outroNumero: { maxWidth: 200 },

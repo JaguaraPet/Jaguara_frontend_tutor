@@ -155,6 +155,10 @@ export interface paths {
                         senha: string;
                         /** @description Código do aplicativo autenticador (6 dígitos) ou de recuperação. Sem ele, quem ligou a verificação em duas etapas recebe 401 com codigo DOIS_FATORES_NECESSARIO e envia de novo com o código; código errado recebe CODIGO_DOIS_FATORES_INVALIDO e conta como tentativa. */
                         codigo?: string;
+                        /** @description Com o código certo, lembra este aparelho por 30 dias: a resposta traz dispositivoConfiavel. */
+                        lembrarDispositivo?: boolean;
+                        /** @description Token que o aparelho recebeu ao ser lembrado. Enquanto vale (30 dias), dispensa o código da verificação em duas etapas. Trocar a senha ou desligar a segunda etapa invalida todos. */
+                        dispositivoConfiavel?: string;
                     };
                 };
             };
@@ -4304,6 +4308,119 @@ export interface paths {
         };
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notificacoes/nao-lidas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Número do sino e do ícone do app (avisos recebidos e ainda não abertos) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Total de avisos não lidos. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TotalNaoLidas"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notificacoes/leitura": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Marcar todas como lidas */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description O sino fica zerado. */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TotalNaoLidas"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notificacoes/{notificacaoId}/leitura": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                notificacaoId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Marcar um aviso como lido (ao abrir no sino ou tocar no push) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    notificacaoId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Quantos avisos continuam não lidos. */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TotalNaoLidas"];
+                    };
+                };
+                404: components["responses"]["NaoEncontrado"];
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -12770,6 +12887,8 @@ export interface components {
             refreshToken: string;
             /** Format: date-time */
             expiraEm: string;
+            /** @description Só no login com lembrarDispositivo; o aparelho guarda e manda nos próximos logins. */
+            dispositivoConfiavel?: string;
         };
         Endereco: {
             cep: string;
@@ -14435,6 +14554,11 @@ export interface components {
             dataEnvio?: string;
             /** @enum {string} */
             status?: "AGENDADA" | "ENVIADA" | "FALHOU" | "CANCELADA";
+            /** @description Aviso recebido que a pessoa já abriu no sino. */
+            lida?: boolean;
+        };
+        TotalNaoLidas: {
+            total: number;
         };
         ConfiguracaoNotificacao: {
             /** @enum {string} */

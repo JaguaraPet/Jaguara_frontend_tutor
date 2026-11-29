@@ -1,7 +1,9 @@
 import Constants from 'expo-constants';
 import * as Device from 'expo-device';
 import {
+  addNotificationReceivedListener,
   addNotificationResponseReceivedListener,
+  DEFAULT_ACTION_IDENTIFIER,
   AndroidImportance,
   getExpoPushTokenAsync,
   getLastNotificationResponse,
@@ -14,6 +16,7 @@ import {
 import type { NotificationResponse } from 'expo-notifications';
 import { Platform } from 'react-native';
 import { api } from '../api/cliente';
+import { zerarNaoLidas } from './naoLidas';
 
 /** Token deste aparelho registrado na API nesta sessão, para tirar na saída. */
 let tokenAtual: string | null = null;
@@ -36,7 +39,8 @@ function prepararHandler() {
         shouldShowBanner: true,
         shouldShowList: true,
         shouldPlaySound: true,
-        shouldSetBadge: false,
+        // O número no ícone vem da contagem de não lidas (naoLidas.ts).
+        shouldSetBadge: true,
       }),
   });
 }
@@ -121,8 +125,46 @@ export function ouvirAdiamentos(aoAdiar?: (ok: boolean) => void): () => void {
 
 /** Tira o aparelho da conta antes de sair, para o push não chegar a quem saiu. */
 export async function removerAparelho(): Promise<void> {
+  // Quem sai não fica com o número de avisos da conta no sino nem no ícone.
+  zerarNaoLidas();
   if (!tokenAtual) return;
   const token = tokenAtual;
   tokenAtual = null;
   await api.DELETE('/dispositivos/{token}', { params: { path: { token } } }).catch(() => undefined);
+}
+
+/** Toques no aviso já tratados (o mesmo toque volta ao abrir o app de novo). */
+const abertas = new Set<string>();
+
+/**
+ * Avisos que chegam e que a pessoa toca (UC-31). Chegou com o app aberto: o sino atualiza o
+ * número. Tocou no aviso: ele conta como lido e o app abre a lista de notificações. Devolve a
+ * função que para de ouvir.
+ */
+export function ouvirAvisos(eventos: {
+  aoChegar: () => void;
+  aoAbrir: (notificacaoId: string | undefined) => void;
+}): () => void {
+  const abrir = (r: NotificationResponse | null) => {
+    if (!r || r.actionIdentifier !== DEFAULT_ACTION_IDENTIFIER) return;
+    const chave = r.notification.request.identifier;
+    if (abertas.has(chave)) return;
+    abertas.add(chave);
+    eventos.aoAbrir((r.notification.request.content.data as { notificacaoId?: string } | undefined)?.notificacaoId);
+  };
+  try {
+    abrir(getLastNotificationResponse());
+  } catch {
+    // Sem o módulo de notificações (web ou testes).
+  }
+  try {
+    const chegada = addNotificationReceivedListener(() => eventos.aoChegar());
+    const toque = addNotificationResponseReceivedListener(abrir);
+    return () => {
+      chegada?.remove?.();
+      toque?.remove?.();
+    };
+  } catch {
+    return () => undefined;
+  }
 }
