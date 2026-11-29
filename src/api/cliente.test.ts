@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
-import { fetchComLimite } from './cliente';
+import { api, fetchComLimite, LIMITE_MS } from './cliente';
 import { urlDaApi } from './config';
 
 describe('endereço da API no celular', () => {
@@ -30,5 +30,40 @@ describe('fetchComLimite', () => {
     globalThis.fetch = jest.fn<typeof fetch>().mockResolvedValue(new Response('{}', { status: 201 })) as typeof fetch;
     const resposta = await fetchComLimite(new Request('https://api.jaguarapet.com.br/v1/auth/cadastro/tutor'));
     expect(resposta.status).toBe(201);
+  });
+
+  it('servidor que não responde vira erro depois do limite, mesmo sem AbortSignal.timeout', async () => {
+    jest.useFakeTimers();
+    const semTimeout = AbortSignal.timeout;
+    // Alguns Android não têm AbortSignal.timeout.
+    (AbortSignal as unknown as { timeout?: unknown }).timeout = undefined;
+    try {
+      globalThis.fetch = jest.fn<typeof fetch>().mockReturnValue(new Promise<Response>(() => {})) as typeof fetch;
+      const pendente = fetchComLimite(new Request('https://api.jaguarapet.com.br/v1/auth/cadastro/tutor'));
+      jest.advanceTimersByTime(LIMITE_MS);
+      const resposta = await pendente;
+      expect(resposta.status).toBe(503);
+      await expect(resposta.json()).resolves.toMatchObject({ title: 'O servidor demorou para responder' });
+    } finally {
+      AbortSignal.timeout = semTimeout;
+      jest.useRealTimers();
+    }
+  });
+});
+
+describe('api', () => {
+  const original = globalThis.fetch;
+  afterEach(() => {
+    globalThis.fetch = original;
+  });
+
+  it('nunca rejeita: erro ao ler a resposta vira erro com mensagem para a tela', async () => {
+    globalThis.fetch = jest.fn<typeof fetch>().mockResolvedValue(
+      new Response('{quebrado', { status: 201, headers: { 'content-type': 'application/json' } }),
+    ) as typeof fetch;
+    const { error } = await api.POST('/auth/cadastro/tutor', {
+      body: { nome: 'Ana', cpf: '12345678909', email: 'ana@exemplo.com', senha: 'senha1234', aceiteTermos: true },
+    });
+    expect(error).toMatchObject({ title: 'Não foi possível falar com o servidor' });
   });
 });
