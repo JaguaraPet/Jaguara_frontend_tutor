@@ -5,7 +5,7 @@ import { api } from '../api/cliente';
 import type { components } from '../api/esquema';
 import { Alerta, Botao, Campo, Icone, Tela, Texto } from '../componentes';
 import { mensagemDaApi } from '../pets/erros';
-import { errosDoCadastro, somenteNumeros } from '../sessao/cadastro';
+import { errosDoCadastro, formatarCpf, somenteNumeros } from '../sessao/cadastro';
 import type { DadosCadastro } from '../sessao/cadastro';
 import { alvoToqueMinimo, cores, espaco, raio } from '../tema/tokens';
 import { criarEstilos } from '../tema/estilos';
@@ -100,7 +100,14 @@ export default function Cadastro() {
     <Tela titulo="Criar conta" subtitulo="Cadastre-se para cuidar da saúde e da rotina dos seus pets.">
       {erroApi && <Alerta tipo="erro" titulo="Conta não criada" mensagem={erroApi} />}
       <Campo rotulo="Nome completo" autoComplete="name" value={dados.nome} onChangeText={mudar('nome')} erro={erros.nome} />
-      <Campo rotulo="CPF" keyboardType="number-pad" value={dados.cpf} onChangeText={mudar('cpf')} erro={erros.cpf} />
+      <Campo
+        rotulo="CPF"
+        keyboardType="number-pad"
+        maxLength={14}
+        value={dados.cpf}
+        onChangeText={(t) => mudar('cpf')(formatarCpf(t))}
+        erro={erros.cpf}
+      />
       <Campo
         rotulo="E-mail"
         keyboardType="email-address"

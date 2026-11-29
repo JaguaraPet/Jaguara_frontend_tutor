@@ -4,7 +4,7 @@ import { Pressable, View } from 'react-native';
 import { api } from '../api/cliente';
 import type { components } from '../api/esquema';
 import { Alerta, Botao, Campo, Cartao, Icone, Tela, Texto } from '../componentes';
-import { cpfValido, somenteNumeros } from '../sessao/cadastro';
+import { cpfValido, formatarCpf, somenteNumeros } from '../sessao/cadastro';
 import { ErroApi, sessao } from '../sessao/sessao';
 import { alvoToqueMinimo, cores, espaco, raio } from '../tema/tokens';
 import { criarEstilos } from '../tema/estilos';
@@ -70,7 +70,14 @@ export default function CadastroSocial() {
     <Tela titulo="Falta pouco" subtitulo={params.email ? `Conta com ${params.email}` : 'Complete seu cadastro.'}>
       {erroApi && <Alerta tipo="erro" titulo="Conta não criada" mensagem={erroApi} />}
       <Campo rotulo="Nome completo" value={nome} onChangeText={setNome} autoComplete="name" erro={erros.nome} />
-      <Campo rotulo="CPF" value={cpf} onChangeText={setCpf} keyboardType="number-pad" erro={erros.cpf} />
+      <Campo
+        rotulo="CPF"
+        value={cpf}
+        onChangeText={(t) => setCpf(formatarCpf(t))}
+        keyboardType="number-pad"
+        maxLength={14}
+        erro={erros.cpf}
+      />
       <Campo rotulo="Telefone (opcional)" value={telefone} onChangeText={setTelefone} keyboardType="phone-pad" erro={erros.telefone} />
 
       <Botao titulo={verTermos ? 'Esconder os termos' : 'Ler os termos'} variante="texto" onPress={() => setVerTermos((v) => !v)} />
