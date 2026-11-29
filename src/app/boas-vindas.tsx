@@ -13,7 +13,7 @@ export default function BoasVindas() {
   return (
     <SafeAreaView style={estilos.tela}>
       <View style={estilos.topo}>
-        <Texto variante="titulo1" cor={cores.primariaEscura}>
+        <Texto variante="titulo1" cor={cores.destaque}>
           Jaguara
         </Texto>
         <Texto cor={cores.textoSecundario} style={estilos.centro}>
