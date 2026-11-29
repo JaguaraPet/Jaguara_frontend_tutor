@@ -194,7 +194,7 @@ export function QuemFazATarefa({
           <Icone nome="account-plus-outline" tamanho={16} cor={cores.secundaria} />
         )}
         <Texto variante="legenda" cor={cores.secundaria} negrito>
-          {rotulo ?? 'Quem faz?'}
+          {rotulo ? `Com ${rotulo}` : 'Escolher quem faz'}
         </Texto>
       </Pressable>
       <Gaveta aberta={aberta} titulo={`Quem faz ${titulo}?`} aoFechar={() => setAberta(false)}>
