@@ -47,7 +47,15 @@ export default function Calendario() {
     const { data, error } = await api.POST('/calendario-externo/google/autorizacao');
     if (error || !data) {
       setOcupado(false);
-      setAviso({ tipo: 'erro', titulo: 'Não foi possível abrir o Google', mensagem: mensagemDaApi(error) });
+      setAviso(
+        (error as { codigo?: string } | undefined)?.codigo === 'CALENDARIO_INDISPONIVEL'
+          ? {
+              tipo: 'info',
+              titulo: 'Trazer do Google ainda não está disponível',
+              mensagem: 'Para levar um compromisso do Jaguara para o Google, toque em Pôr no Google Agenda no próprio compromisso, na aba Agenda.',
+            }
+          : { tipo: 'erro', titulo: 'Não foi possível abrir o Google', mensagem: mensagemDaApi(error) },
+      );
       return;
     }
     const sessao = await openAuthSessionAsync(data.url, RETORNO);

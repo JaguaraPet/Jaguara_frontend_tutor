@@ -5,7 +5,7 @@ import { api } from '../api/cliente';
 import Agenda from '../app/(abas)/agenda';
 import AlterarEvento from '../app/eventos/[eventoId]';
 import NovoEvento from '../app/eventos/novo';
-import { mascararHora, montarEvento, porDia, valoresDoEvento } from './agenda';
+import { linkGoogleAgenda, mascararHora, montarEvento, porDia, valoresDoEvento } from './agenda';
 
 let mockParametros: Record<string, string> = { petId: 'p1' };
 
@@ -153,5 +153,16 @@ describe('UC-10 · Agenda e eventos no app', () => {
     await fireEvent.changeText(screen.getByLabelText('Início (HH:MM)'), '1000');
     await fireEvent.press(screen.getByRole('button', { name: 'Salvar evento' }));
     expect(await screen.findByText('O pet já tem um compromisso neste horário.')).toBeOnTheScreen();
+  });
+
+  it('monta o link do Google Agenda com o compromisso preenchido (1 hora quando não há fim)', () => {
+    const url = new URL(
+      linkGoogleAgenda({ titulo: 'Banho', dataHoraInicio: '2026-12-01T13:00:00.000Z', local: 'Pet Shop X', petNome: 'Rex' }),
+    );
+    expect(url.origin + url.pathname).toBe('https://calendar.google.com/calendar/render');
+    expect(url.searchParams.get('action')).toBe('TEMPLATE');
+    expect(url.searchParams.get('text')).toBe('Banho (Rex)');
+    expect(url.searchParams.get('dates')).toBe('20261201T130000Z/20261201T140000Z');
+    expect(url.searchParams.get('location')).toBe('Pet Shop X');
   });
 });
