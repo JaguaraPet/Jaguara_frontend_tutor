@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
 import { api, fetchComLimite, LIMITE_MS } from './cliente';
 import { urlDaApi } from './config';
+import { sessao } from '../sessao/sessao';
 
 describe('endereço da API no celular', () => {
   it('garante o /v1 quando o perfil do EAS vem sem ele', () => {
@@ -88,5 +89,33 @@ describe('api', () => {
     });
     expect(error).toBeUndefined();
     expect(data).toMatchObject({ id: 'u1' });
+  });
+
+  it('login vencido ao salvar: renova e repete o pedido com os mesmos dados', async () => {
+    let token = 'velho';
+    const getter = jest.spyOn(sessao, 'accessToken', 'get').mockImplementation(() => token);
+    const renovar = jest.spyOn(sessao, 'renovar').mockImplementation(() => {
+      token = 'novo';
+      return Promise.resolve(true);
+    });
+    const vistos: { auth: string; corpo: string }[] = [];
+    globalThis.fetch = jest.fn<typeof fetch>().mockImplementation(async (entrada) => {
+      const r = entrada as Request;
+      vistos.push({ auth: r.headers.get('Authorization') ?? '', corpo: await r.text() });
+      return vistos.length === 1
+        ? new Response(JSON.stringify({ title: 'Sessão expirada', status: 401 }), { status: 401, headers: { 'content-type': 'application/problem+json' } })
+        : new Response(JSON.stringify({ id: 'e1' }), { status: 201, headers: { 'content-type': 'application/json' } });
+    }) as typeof fetch;
+    const { data, error } = await api.POST('/pets/{petId}/eventos', {
+      params: { path: { petId: 'p1' } },
+      body: { titulo: 'Banho', tipo: 'BANHO_TOSA', dataHoraInicio: '2026-12-01T13:00:00.000Z' },
+    });
+    getter.mockRestore();
+    renovar.mockRestore();
+    expect(error).toBeUndefined();
+    expect(data).toMatchObject({ id: 'e1' });
+    expect(vistos.map((v) => v.auth)).toEqual(['Bearer velho', 'Bearer novo']);
+    expect(vistos[1].corpo).toBe(vistos[0].corpo);
+    expect(JSON.parse(vistos[1].corpo)).toMatchObject({ titulo: 'Banho' });
   });
 });

@@ -68,11 +68,23 @@ function descrever(erro: unknown): string {
 const bruto = createClient<paths>({ baseUrl: URL_API, fetch: fetchComLimite });
 
 const repetidas = new WeakSet<Request>();
+/**
+ * Cópia de cada pedido antes de ir para a rede: o fetch consome o corpo (os dados do formulário),
+ * e sem a cópia não daria para repetir o pedido depois de renovar o login.
+ */
+const copias = new WeakMap<Request, Request>();
 
 bruto.use({
   onRequest({ request }) {
     if (sessao.accessToken) {
       request.headers.set('Authorization', `Bearer ${sessao.accessToken}`);
+      if (!repetidas.has(request)) {
+        try {
+          copias.set(request, request.clone());
+        } catch {
+          // Sem cópia: a repetição usa o próprio pedido (sem corpo, funciona igual).
+        }
+      }
     }
     return request;
   },
@@ -87,10 +99,15 @@ bruto.use({
       return undefined;
     }
     if (!(await sessao.renovar())) return undefined;
-    const novamente = new Request(request, { headers: new Headers(request.headers) });
-    novamente.headers.set('Authorization', `Bearer ${sessao.accessToken}`);
-    repetidas.add(novamente);
-    return comoResponse(await fetchComLimite(novamente));
+    try {
+      const base = copias.get(request) ?? request;
+      const novamente = new Request(base, { headers: new Headers(base.headers) });
+      novamente.headers.set('Authorization', `Bearer ${sessao.accessToken}`);
+      repetidas.add(novamente);
+      return comoResponse(await fetchComLimite(novamente));
+    } catch {
+      return undefined;
+    }
   },
 });
 
