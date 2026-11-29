@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react-nativ
 import { api } from '../api/cliente';
 import Notificacoes from '../app/notificacoes';
 import { PilulaGlobal } from '../sessao/BarraGlobal';
+import { quandoCurto } from './ItemAviso';
 import { atualizarNaoLidas } from './naoLidas';
 
 jest.mock('expo-router', () => ({
@@ -50,13 +51,13 @@ describe('UC-31 · Notificações no app', () => {
     const post = jest.spyOn(api, 'POST').mockImplementation(((caminho: string) =>
       resposta({ total: caminho === '/notificacoes/leitura' ? 0 : 0 })) as never);
     await render(<Notificacoes />);
-    expect(await screen.findByText('● Horário alterado')).toBeOnTheScreen();
-    expect(screen.getByText('Recebidos (1 nova)')).toBeOnTheScreen();
-    // O aviso já lido não pede para marcar de novo.
-    expect(screen.getAllByText('Marcar como lida')).toHaveLength(1);
-    await fireEvent.press(screen.getByText('Marcar como lida'));
+    const nova = await screen.findByRole('button', { name: /^Horário alterado\..*Não lida$/ });
+    expect(screen.getByText('Recebidos · 1 nova')).toBeOnTheScreen();
+    // O aviso já lido não é botão de marcar.
+    expect(screen.queryByRole('button', { name: /^Vacina de Thor/ })).toBeNull();
+    await fireEvent.press(nova);
     expect(post).toHaveBeenCalledWith('/notificacoes/{notificacaoId}/leitura', { params: { path: { notificacaoId: 'n3' } } });
-    expect(await screen.findByText('Horário alterado')).toBeOnTheScreen();
+    expect(await screen.findByText('Recebidos')).toBeOnTheScreen();
     expect(screen.queryByText('Marcar todas como lidas')).toBeNull();
   });
 
@@ -123,10 +124,21 @@ describe('UC-31 · Notificações no app', () => {
     api_();
     const post = jest.spyOn(api, 'POST').mockImplementation(() => resposta({ id: 'n3', status: 'AGENDADA' }, 201) as never);
     await render(<Notificacoes />);
-    await fireEvent.press((await screen.findAllByText('Em 15 min'))[0]);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Lembrar de novo em 15 min: Vacina de Thor' }));
     expect(post).toHaveBeenCalledWith('/notificacoes/{notificacaoId}/adiamento', {
       params: { path: { notificacaoId: 'n2' } },
       body: { minutos: 15 },
     });
+  });
+});
+
+describe('UC-31 · Horário curto dos avisos', () => {
+  it('deve dizer há quanto tempo chegou, ontem ou a data', () => {
+    const agora = new Date('2026-11-29T15:00:00-03:00');
+    expect(quandoCurto('2026-11-29T14:59:40-03:00', agora)).toBe('agora');
+    expect(quandoCurto('2026-11-29T14:50:00-03:00', agora)).toBe('há 10 min');
+    expect(quandoCurto('2026-11-29T12:13:00-03:00', agora)).toBe('há 2 h');
+    expect(quandoCurto('2026-11-28T09:30:00-03:00', agora)).toBe('ontem 09:30');
+    expect(quandoCurto('2026-11-25T08:00:00-03:00', agora)).toBe('25/11 08:00');
   });
 });

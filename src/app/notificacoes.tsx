@@ -5,10 +5,11 @@ import { api } from '../api/cliente';
 import type { components } from '../api/esquema';
 import { avisar, Botao, Campo, Cartao, Esqueleto, Opcoes, OpcoesMultiplas, Tela, Texto, Vazio } from '../componentes';
 import { atualizarNaoLidas, marcarLida, marcarTodasLidas } from '../notificacoes/naoLidas';
+import { ItemAviso, quandoCurto } from '../notificacoes/ItemAviso';
 import { adiarAviso } from '../notificacoes/push';
 import { mensagemDaApi } from '../pets/erros';
 import { criarEstilos } from '../tema/estilos';
-import { cores, espaco } from '../tema/tokens';
+import { espaco } from '../tema/tokens';
 
 type Notificacao = components['schemas']['Notificacao'];
 type Configuracao = components['schemas']['ConfiguracaoNotificacao'];
@@ -39,8 +40,13 @@ function rotuloAntecedencia(m: number): string {
 }
 
 const rotuloTipo = (t?: string) => TIPOS_EVENTO.find((x) => x.valor === t)?.rotulo ?? t ?? '';
+/** Lembrete programado: "02/12 09:00". */
 const quando = (iso?: string) =>
-  iso ? new Date(iso).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short' }) : '';
+  iso
+    ? new Date(iso)
+        .toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+        .replace(',', '')
+    : '';
 
 /** Canais e antecedências escolhidos; a API devolve o padrão quando a pessoa não mexeu. */
 const canaisDe = (c: Configuracao): Canal[] => (c.canais ?? ['PUSH']).filter((x): x is Canal => x === 'PUSH' || x === 'EMAIL');
@@ -148,41 +154,36 @@ export default function Notificacoes() {
           <Esqueleto rotulo="Carregando as notificações" />
         ) : (
           <>
-            <Texto variante="titulo2">Próximos lembretes</Texto>
-            {programados.length === 0 ? (
-              <Vazio icone="bell-sleep-outline" titulo="Nenhum lembrete programado." />
-            ) : (
-              programados.map((n) => (
-                <Cartao key={n.id} titulo={n.titulo} subtitulo={quando(n.dataProgramada)}>
-                  <Texto>{n.mensagem}</Texto>
-                </Cartao>
-              ))
-            )}
             <View style={estilos.cabecalho}>
-              <Texto variante="titulo2">{novas > 0 ? `Recebidos (${novas} ${novas === 1 ? 'nova' : 'novas'})` : 'Recebidos'}</Texto>
+              <Texto variante="titulo2">{novas > 0 ? `Recebidos · ${novas} ${novas === 1 ? 'nova' : 'novas'}` : 'Recebidos'}</Texto>
               {novas > 0 && <Botao titulo="Marcar todas como lidas" variante="texto" icone="check-all" onPress={() => void todasLidas()} />}
             </View>
             {recebidos.length === 0 ? (
               <Vazio icone="bell-outline" titulo="Nenhum aviso recebido ainda." />
             ) : (
-              recebidos.map((n) => (
-                <Cartao
-                  key={n.id}
-                  titulo={n.lida ? n.titulo : `● ${n.titulo}`}
-                  subtitulo={n.lida ? quando(n.dataEnvio) : `Nova · ${quando(n.dataEnvio)}`}
-                  style={n.lida ? undefined : estilos.nova}
-                >
-                  <Texto>{n.mensagem}</Texto>
-                  {!n.lida && <Botao titulo="Marcar como lida" variante="texto" icone="check" onPress={() => void lida(n)} />}
-                  <View style={estilos.adiar}>
-                    <Texto variante="legenda" cor={cores.textoSecundario}>
-                      Lembrar de novo
-                    </Texto>
-                    <Botao titulo="Em 15 min" variante="texto" icone="alarm-snooze" onPress={() => void adiar(n, 15)} />
-                    <Botao titulo="Em 1 h" variante="texto" onPress={() => void adiar(n, 60)} />
-                  </View>
-                </Cartao>
-              ))
+              <View style={estilos.lista}>
+                {recebidos.map((n) => (
+                  <ItemAviso
+                    key={n.id}
+                    titulo={n.titulo ?? ''}
+                    mensagem={n.mensagem ?? ''}
+                    quando={quandoCurto(n.dataEnvio)}
+                    nova={!n.lida}
+                    aoAbrir={() => void lida(n)}
+                    aoAdiar={(minutos) => void adiar(n, minutos)}
+                  />
+                ))}
+              </View>
+            )}
+            <Texto variante="titulo2">Próximos lembretes</Texto>
+            {programados.length === 0 ? (
+              <Vazio icone="bell-sleep-outline" titulo="Nenhum lembrete programado." />
+            ) : (
+              <View style={estilos.lista}>
+                {programados.map((n) => (
+                  <ItemAviso key={n.id} titulo={n.titulo ?? ''} mensagem={n.mensagem ?? ''} quando={quando(n.dataProgramada)} />
+                ))}
+              </View>
             )}
           </>
         ))}
@@ -297,9 +298,7 @@ function PreferenciaDoTipo({
 
 const estilos = criarEstilos(() => ({
   cabecalho: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: espaco.xs },
-  // Aviso ainda não aberto: borda de destaque, como o número do sino.
-  nova: { borderColor: cores.destaque, borderWidth: 2 },
-  adiar: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espaco.xs },
+  lista: { gap: espaco.sm },
   outro: { gap: espaco.sm },
   outroNumero: { maxWidth: 200 },
   outroAcoes: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco.sm },
