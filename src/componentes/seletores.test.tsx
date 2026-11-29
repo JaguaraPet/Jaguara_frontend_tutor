@@ -72,3 +72,16 @@ describe('Escolher data, hora e número tocando (além de digitar)', () => {
     expect(aoMudar).toHaveBeenLastCalledWith([]);
   });
 });
+
+describe('Senha', () => {
+  afterEach(cleanup);
+
+  it('deve mostrar e esconder a senha pelo olho', async () => {
+    await render(<ComValor rotulo="Senha" secureTextEntry inicial="segredo1" />);
+    expect(screen.getByLabelText('Senha').props.secureTextEntry).toBe(true);
+    await fireEvent.press(screen.getByRole('button', { name: 'Mostrar senha' }));
+    expect(screen.getByLabelText('Senha').props.secureTextEntry).toBe(false);
+    await fireEvent.press(screen.getByRole('button', { name: 'Esconder senha' }));
+    expect(screen.getByLabelText('Senha').props.secureTextEntry).toBe(true);
+  });
+});

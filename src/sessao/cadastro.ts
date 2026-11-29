@@ -8,6 +8,15 @@ export function problemaNaSenha(senha: string): string | null {
   return null;
 }
 
+/** CPF com pontos e traço conforme a pessoa digita: "52998224725" vira "529.982.247-25". */
+export function formatarCpf(valor: string): string {
+  const n = soNumeros(valor).slice(0, 11);
+  return n
+    .replace(/^(\d{3})(\d)/, '$1.$2')
+    .replace(/^(\d{3})\.(\d{3})(\d)/, '$1.$2.$3')
+    .replace(/\.(\d{3})(\d{1,2})$/, '.$1-$2');
+}
+
 /** CPF com os dois dígitos verificadores certos e sem todos os números iguais. */
 export function cpfValido(cpf: string): boolean {
   const n = soNumeros(cpf);

@@ -58,6 +58,9 @@ export function Campo({
 }: Props) {
   const [foco, setFoco] = useState(false);
   const [aberto, setAberto] = useState(false);
+  // Senha: o olho ao lado mostra o que foi digitado, para conferir antes de enviar.
+  const senha = !!props.secureTextEntry;
+  const [verSenha, setVerSenha] = useState(false);
   const id = useId();
   const corBorda = erro ? cores.erro : foco ? cores.destaque : cores.textoSecundario;
   const valor = typeof props.value === 'string' ? props.value : '';
@@ -90,7 +93,7 @@ export function Campo({
       }}
       style={[
         estilos.campo,
-        seletor && estilos.campoComSeletor,
+        (seletor || senha) && estilos.campoComSeletor,
         {
           borderColor: corBorda,
           borderWidth: foco || erro ? 2 : 1,
@@ -100,6 +103,7 @@ export function Campo({
         style,
       ]}
       {...props}
+      secureTextEntry={senha && !verSenha}
     />
   );
 
@@ -108,7 +112,19 @@ export function Campo({
       <Texto variante="legenda" negrito nativeID={`${id}-rotulo`}>
         {rotulo}
       </Texto>
-      {seletor ? (
+      {senha && !seletor ? (
+        <View style={estilos.linha}>
+          {campo}
+          <BotaoAoLado
+            icone={verSenha ? 'eye-off-outline' : 'eye-outline'}
+            rotulo={verSenha ? `Esconder ${rotulo.toLowerCase()}` : `Mostrar ${rotulo.toLowerCase()}`}
+            marcado={verSenha}
+            alterna
+            desabilitado={desabilitado}
+            aoTocar={() => setVerSenha((v) => !v)}
+          />
+        </View>
+      ) : seletor ? (
         <View style={estilos.linha}>
           {seletor === 'numero' && (
             <BotaoAoLado icone="minus" rotulo={`Diminuir ${rotulo}`} desabilitado={desabilitado} aoTocar={() => somar(-1)} />
@@ -160,19 +176,22 @@ function BotaoAoLado({
   rotulo,
   aoTocar,
   marcado,
+  alterna,
   desabilitado,
 }: {
   icone: NomeIcone;
   rotulo: string;
   aoTocar: () => void;
   marcado?: boolean;
+  /** Liga e desliga (o olho da senha), em vez de abrir e fechar uma escolha. */
+  alterna?: boolean;
   desabilitado?: boolean;
 }) {
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={rotulo}
-      accessibilityState={{ disabled: !!desabilitado, expanded: marcado }}
+      accessibilityState={alterna ? { disabled: !!desabilitado, checked: !!marcado } : { disabled: !!desabilitado, expanded: marcado }}
       disabled={desabilitado}
       onPress={aoTocar}
       style={({ pressed }) => [

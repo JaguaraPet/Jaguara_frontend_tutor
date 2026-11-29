@@ -7,6 +7,7 @@ import { Gaveta, Icone, IconePantera, Opcoes, Texto } from '../componentes';
 import type { NomeIcone } from '../componentes';
 import { criarEstilos } from '../tema/estilos';
 import { cores, espaco } from '../tema/tokens';
+import { useNaoLidas } from '../notificacoes/naoLidas';
 import { FotoPessoa } from './FotoPessoa';
 
 /** Atalhos do + que registram algo para um pet (a tela do pet com o formulário). */
@@ -81,6 +82,7 @@ interface PropsPilula {
  * de registrar, a Pantera e as notificações.
  */
 export function PilulaGlobal({ petId, pets: petsDaTela, acao }: PropsPilula) {
+  const naoLidas = useNaoLidas();
   const temPantera = usePlanoPantera();
   const doEndereco = useGlobalSearchParams<{ petId?: string }>().petId;
   const [aberto, setAberto] = useState(false);
@@ -160,12 +162,19 @@ export function PilulaGlobal({ petId, pets: petsDaTela, acao }: PropsPilula) {
         </Pressable>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Notificações"
+          accessibilityLabel={naoLidas > 0 ? `Notificações, ${naoLidas} não ${naoLidas === 1 ? 'lida' : 'lidas'}` : 'Notificações'}
           onPress={() => router.push('/notificacoes')}
           hitSlop={4}
           style={({ pressed }) => [estilos.pilulaBotao, pressed && { backgroundColor: cores.superficie }]}
         >
-          <Icone nome="bell-outline" tamanho={24} cor={cores.texto} />
+          <Icone nome={naoLidas > 0 ? 'bell-ring-outline' : 'bell-outline'} tamanho={24} cor={cores.texto} />
+          {naoLidas > 0 && (
+            <View style={estilos.contador} pointerEvents="none">
+              <Texto variante="legenda" negrito cor={cores.sobreCor} style={estilos.contadorTexto}>
+                {naoLidas > 9 ? '9+' : naoLidas}
+              </Texto>
+            </View>
+          )}
         </Pressable>
       </View>
 
@@ -220,6 +229,20 @@ const estilos = criarEstilos(() => ({
     elevation: 2,
   },
   pilulaBotao: { width: 44, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  // Número de avisos não lidos no canto do sino.
+  contador: {
+    position: 'absolute',
+    top: 2,
+    right: 2,
+    minWidth: 18,
+    height: 18,
+    paddingHorizontal: 4,
+    borderRadius: 9,
+    backgroundColor: cores.erro,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  contadorTexto: { fontSize: 11, lineHeight: 14 },
   // A ação da tela vem primeiro, em amarelo, para não se confundir com o + geral.
   pilulaAcao: { backgroundColor: cores.primaria },
   // A Pantera tem o "IA" ao lado da pata: a pílula dela é um pouco mais larga.

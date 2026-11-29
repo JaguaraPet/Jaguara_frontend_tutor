@@ -12,7 +12,7 @@ const SEM_VOLTAR = new Set([
 ]);
 
 /** Telas que se abrem a partir do Perfil. */
-const DO_PERFIL = new Set(['/meus-dados', '/configuracoes', '/pagamentos', '/pantera', '/privacidade', '/calendario']);
+const DO_PERFIL = new Set(['/meus-dados', '/configuracoes', '/pagamentos', '/pantera', '/privacidade']);
 
 /** Caminhos que existem como tela, para o voltar não cair numa rota vazia. */
 const TELAS_PAI = [/^\/pets$/, /^\/pets\/[^/]+$/, /^\/solicitacoes$/];

@@ -121,3 +121,33 @@ export function valoresDoEvento(e: {
     descricao: e.descricao ?? '',
   };
 }
+
+/** "2026-11-29T13:00:00.000Z" → "20261129T130000Z", o formato de data do Google Agenda. */
+const instanteGoogle = (iso: string) => new Date(iso).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+
+/**
+ * Link que abre o Google Agenda (app ou site) com o compromisso já preenchido, para o tutor só
+ * tocar em Salvar. Não precisa de conta conectada nem de credencial do Google. Sem fim informado,
+ * o compromisso fica com 1 hora.
+ */
+export function linkGoogleAgenda(e: {
+  titulo: string;
+  dataHoraInicio: string;
+  dataHoraFim?: string;
+  local?: string;
+  descricao?: string;
+  petNome?: string;
+}): string {
+  const fim = e.dataHoraFim ?? new Date(new Date(e.dataHoraInicio).getTime() + 60 * 60 * 1000).toISOString();
+  const titulo = e.petNome ? `${e.titulo} (${e.petNome})` : e.titulo;
+  const detalhes = [e.descricao, 'Marcado pelo app Jaguara.'].filter(Boolean).join('\n');
+  const q = new URLSearchParams({
+    action: 'TEMPLATE',
+    text: titulo,
+    dates: `${instanteGoogle(e.dataHoraInicio)}/${instanteGoogle(fim)}`,
+    ctz: FUSO,
+    details: detalhes,
+  });
+  if (e.local) q.set('location', e.local);
+  return `https://calendar.google.com/calendar/render?${q.toString()}`;
+}

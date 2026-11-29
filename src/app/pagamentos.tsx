@@ -162,7 +162,6 @@ export default function Pagamentos() {
 
   return (
     <Tela aoAtualizar={() => setVersao((v) => v + 1)} titulo="Pagamentos" subtitulo="O que falta pagar, o que você já pagou e seus pedidos.">
-      {aviso && <Alerta tipo={aviso.tipo} titulo={aviso.titulo} mensagem={aviso.mensagem} />}
       <Abas<Parte>
         rotulo="Partes dos pagamentos"
         abas={[
@@ -178,6 +177,8 @@ export default function Pagamentos() {
         }}
       />
 
+      {/* O aviso fica abaixo das abas: ao trocar de aba ele some sem puxar as abas para cima. */}
+      {aviso && <Alerta tipo={aviso.tipo} titulo={aviso.titulo} mensagem={aviso.mensagem} />}
       <PainelDaAba chave={parte}>
         {parte === 'apagar' &&
           (contas === null ? (

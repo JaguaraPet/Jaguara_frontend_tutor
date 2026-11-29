@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react-nativ
 import { router } from 'expo-router';
 import { api } from '../api/cliente';
 import Cadastro from '../app/cadastro';
-import { cpfValido, errosDoCadastro, problemaNaSenha } from './cadastro';
+import { cpfValido, errosDoCadastro, formatarCpf, problemaNaSenha } from './cadastro';
 
 jest.mock('expo-router', () => ({ router: { push: jest.fn(), replace: jest.fn(), back: jest.fn() } }));
 
@@ -40,6 +40,10 @@ describe('UC-01 · Cadastro do tutor no app', () => {
 
   it('deve validar CPF, senha e campos', () => {
     expect(cpfValido('529.982.247-25')).toBe(true);
+    expect(formatarCpf('5299')).toBe('529.9');
+    expect(formatarCpf('5299822')).toBe('529.982.2');
+    expect(formatarCpf('52998224725')).toBe('529.982.247-25');
+    expect(formatarCpf('529.982.247-2599')).toBe('529.982.247-25');
     expect(cpfValido('111.111.111-11')).toBe(false);
     expect(cpfValido('529.982.247-24')).toBe(false);
     expect(problemaNaSenha('senha')).toMatch(/8 caracteres/);

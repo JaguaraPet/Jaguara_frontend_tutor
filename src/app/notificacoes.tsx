@@ -4,10 +4,12 @@ import { TIPOS_EVENTO } from '../agenda/agenda';
 import { api } from '../api/cliente';
 import type { components } from '../api/esquema';
 import { avisar, Botao, Campo, Cartao, Esqueleto, Opcoes, OpcoesMultiplas, Tela, Texto, Vazio } from '../componentes';
+import { atualizarNaoLidas, marcarLida, marcarTodasLidas } from '../notificacoes/naoLidas';
+import { ItemAviso, quandoCurto } from '../notificacoes/ItemAviso';
 import { adiarAviso } from '../notificacoes/push';
 import { mensagemDaApi } from '../pets/erros';
 import { criarEstilos } from '../tema/estilos';
-import { cores, espaco } from '../tema/tokens';
+import { espaco } from '../tema/tokens';
 
 type Notificacao = components['schemas']['Notificacao'];
 type Configuracao = components['schemas']['ConfiguracaoNotificacao'];
@@ -38,8 +40,13 @@ function rotuloAntecedencia(m: number): string {
 }
 
 const rotuloTipo = (t?: string) => TIPOS_EVENTO.find((x) => x.valor === t)?.rotulo ?? t ?? '';
+/** Lembrete programado: "02/12 09:00". */
 const quando = (iso?: string) =>
-  iso ? new Date(iso).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short' }) : '';
+  iso
+    ? new Date(iso)
+        .toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+        .replace(',', '')
+    : '';
 
 /** Canais e antecedências escolhidos; a API devolve o padrão quando a pessoa não mexeu. */
 const canaisDe = (c: Configuracao): Canal[] => (c.canais ?? ['PUSH']).filter((x): x is Canal => x === 'PUSH' || x === 'EMAIL');
@@ -61,6 +68,8 @@ export default function Notificacoes() {
       .then(([n, c]) => {
         setAvisos(n.data ?? []);
         setConfiguracoes(c.data ?? []);
+        // A lista e o número do sino ficam iguais.
+        void atualizarNaoLidas().catch(() => null);
       })
       // Sem conexão: a tela mostra a lista vazia em vez de quebrar.
       .catch(() => setAvisos((atual) => atual ?? []));
@@ -103,8 +112,30 @@ export default function Notificacoes() {
     if (ok) setVersao((v) => v + 1);
   }
 
+  /** Abre o aviso: some o destaque de novo e o número do sino diminui. */
+  async function lida(n: Notificacao) {
+    if (n.lida) return;
+    setAvisos((lista) => lista?.map((x) => (x.id === n.id ? { ...x, lida: true } : x)) ?? null);
+    if (!(await marcarLida(n.id!))) {
+      setAvisos((lista) => lista?.map((x) => (x.id === n.id ? { ...x, lida: false } : x)) ?? null);
+      avisar('Não foi possível marcar como lida', 'erro');
+    }
+  }
+
+  async function todasLidas() {
+    const antes = avisos;
+    setAvisos((lista) => lista?.map((x) => ({ ...x, lida: true })) ?? null);
+    if (!(await marcarTodasLidas())) {
+      setAvisos(antes);
+      avisar('Não foi possível marcar como lidas', 'erro');
+      return;
+    }
+    avisar('Todas marcadas como lidas');
+  }
+
   const programados = (avisos ?? []).filter((n) => n.status === 'AGENDADA');
   const recebidos = (avisos ?? []).filter((n) => n.status === 'ENVIADA');
+  const novas = recebidos.filter((n) => !n.lida).length;
 
   return (
     <Tela titulo="Notificações">
@@ -123,32 +154,36 @@ export default function Notificacoes() {
           <Esqueleto rotulo="Carregando as notificações" />
         ) : (
           <>
+            <View style={estilos.cabecalho}>
+              <Texto variante="titulo2">{novas > 0 ? `Recebidos · ${novas} ${novas === 1 ? 'nova' : 'novas'}` : 'Recebidos'}</Texto>
+              {novas > 0 && <Botao titulo="Marcar todas como lidas" variante="texto" icone="check-all" onPress={() => void todasLidas()} />}
+            </View>
+            {recebidos.length === 0 ? (
+              <Vazio icone="bell-outline" titulo="Nenhum aviso recebido ainda." />
+            ) : (
+              <View style={estilos.lista}>
+                {recebidos.map((n) => (
+                  <ItemAviso
+                    key={n.id}
+                    titulo={n.titulo ?? ''}
+                    mensagem={n.mensagem ?? ''}
+                    quando={quandoCurto(n.dataEnvio)}
+                    nova={!n.lida}
+                    aoAbrir={() => void lida(n)}
+                    aoAdiar={(minutos) => void adiar(n, minutos)}
+                  />
+                ))}
+              </View>
+            )}
             <Texto variante="titulo2">Próximos lembretes</Texto>
             {programados.length === 0 ? (
               <Vazio icone="bell-sleep-outline" titulo="Nenhum lembrete programado." />
             ) : (
-              programados.map((n) => (
-                <Cartao key={n.id} titulo={n.titulo} subtitulo={quando(n.dataProgramada)}>
-                  <Texto>{n.mensagem}</Texto>
-                </Cartao>
-              ))
-            )}
-            <Texto variante="titulo2">Recebidos</Texto>
-            {recebidos.length === 0 ? (
-              <Vazio icone="bell-outline" titulo="Nenhum aviso recebido ainda." />
-            ) : (
-              recebidos.map((n) => (
-                <Cartao key={n.id} titulo={n.titulo} subtitulo={quando(n.dataEnvio)}>
-                  <Texto>{n.mensagem}</Texto>
-                  <View style={estilos.adiar}>
-                    <Texto variante="legenda" cor={cores.textoSecundario}>
-                      Lembrar de novo
-                    </Texto>
-                    <Botao titulo="Em 15 min" variante="texto" icone="alarm-snooze" onPress={() => void adiar(n, 15)} />
-                    <Botao titulo="Em 1 h" variante="texto" onPress={() => void adiar(n, 60)} />
-                  </View>
-                </Cartao>
-              ))
+              <View style={estilos.lista}>
+                {programados.map((n) => (
+                  <ItemAviso key={n.id} titulo={n.titulo ?? ''} mensagem={n.mensagem ?? ''} quando={quando(n.dataProgramada)} />
+                ))}
+              </View>
             )}
           </>
         ))}
@@ -262,7 +297,8 @@ function PreferenciaDoTipo({
 }
 
 const estilos = criarEstilos(() => ({
-  adiar: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espaco.xs },
+  cabecalho: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: espaco.xs },
+  lista: { gap: espaco.sm },
   outro: { gap: espaco.sm },
   outroNumero: { maxWidth: 200 },
   outroAcoes: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco.sm },

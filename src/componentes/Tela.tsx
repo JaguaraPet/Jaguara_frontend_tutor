@@ -1,9 +1,9 @@
 import { Image } from 'expo-image';
 import { router, useIsFocused } from 'expo-router';
 import type { ReactNode } from 'react';
-import { createContext, useContext, useLayoutEffect, useRef, useState } from 'react';
-import { Animated, Easing, KeyboardAvoidingView, Platform, Pressable, RefreshControl, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Animated, Dimensions, Easing, Keyboard, KeyboardAvoidingView, Platform, Pressable, RefreshControl, TextInput, View } from 'react-native';
+import { SafeAreaInsetsContext, SafeAreaView } from 'react-native-safe-area-context';
 import { criarEstilos } from '../tema/estilos';
 import { cores, espaco } from '../tema/tokens';
 import { ESPACO_DA_DOCK, useComDockGlobal, useDentroDaDock } from './Dock';
@@ -138,6 +138,49 @@ export function Tela({
   const voltar = voltarPedido ?? (!naDock && (podeVoltar() || destinoSemHistorico() !== null));
   const [atualizando, setAtualizando] = useState(false);
   const [rolagem] = useState(() => new Animated.Value(0));
+  // Barra de navegação do Android (ou o indicador do iPhone): o app desenha por baixo dela, então
+  // o fim da tela, a dock e o rodapé fixo descontam essa altura para nada ficar atrás.
+  const baixo = useContext(SafeAreaInsetsContext)?.bottom ?? 0;
+  const rolador = useRef<{ scrollTo: (destino: { y: number; animated?: boolean }) => void } | null>(null);
+  const posicao = useRef(0);
+  // Posição atual da rolagem, para subir o campo acima do teclado (fora do render).
+  useEffect(() => {
+    const id = rolagem.addListener(({ value }) => {
+      posicao.current = value;
+    });
+    return () => rolagem.removeListener(id);
+  }, [rolagem]);
+
+  // Android (de ponta a ponta): o sistema não encolhe a tela com o teclado. Quanto o teclado
+  // cobre de baixo para cima: o rodapé fixo (ex.: o campo do chat) sobe isso e o fim do
+  // conteúdo ganha esse espaço para rolar.
+  const [teclado, setTeclado] = useState(0);
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    const abriu = Keyboard.addListener('keyboardDidShow', (e) =>
+      setTeclado(Math.max(0, Dimensions.get('window').height - e.endCoordinates.screenY)),
+    );
+    const fechou = Keyboard.addListener('keyboardDidHide', () => setTeclado(0));
+    return () => {
+      abriu.remove();
+      fechou.remove();
+    };
+  }, []);
+
+  // Teclado aberto: a tela sobe o bastante para o campo em uso ficar acima dele (no Android, que
+  // desenha de ponta a ponta, o sistema não encolhe a tela sozinho).
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+    const assinatura = Keyboard.addListener('keyboardDidShow', (e) => {
+      const campo = TextInput.State.currentlyFocusedInput();
+      if (!campo || !rolador.current) return;
+      campo.measureInWindow((_x, y, _largura, altura) => {
+        const sobra = y + altura + espaco.xl - e.endCoordinates.screenY;
+        if (sobra > 0) rolador.current?.scrollTo({ y: posicao.current + sobra, animated: true });
+      });
+    });
+    return () => assinatura.remove();
+  }, []);
   // Nas telas de quem está logado (abas e telas com a dock), a barra do topo é a mesma do Início.
   const barraDoApp = useContext(ContextoBarraDoApp);
   const comBarraDoApp = !!barraDoApp && (naDock || comDockGlobal);
@@ -225,15 +268,22 @@ export function Tela({
       <FundoOnca />
       {/* O voltar fica parado no topo; só o conteúdo rola por baixo dele. */}
       {!vidro && barra}
+      {/* No iPhone o KeyboardAvoidingView empurra; no Android a conta do teclado é feita aqui. */}
       <KeyboardAvoidingView style={estilos.corpo} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <Animated.ScrollView
+        // O tipo da ref do Animated.ScrollView não expõe o scrollTo, que existe na instância.
+        ref={rolador as never}
+        keyboardShouldPersistTaps="handled"
         contentContainerStyle={[
           estilos.conteudo,
           comBarra && estilos.conteudoComVoltar,
           vidro && estilos.conteudoComVidro,
-          (naDock || comDockGlobal) && { paddingBottom: ESPACO_DA_DOCK },
+          { paddingBottom: espaco.xl + baixo },
+          (naDock || comDockGlobal) && { paddingBottom: ESPACO_DA_DOCK + baixo },
           // Com rodapé fixo (ex.: "Reservar"), o fim da lista fica acima dele e da dock.
-          !!rodape && { paddingBottom: (naDock || comDockGlobal ? ESPACO_DA_DOCK : 0) + 104 },
+          !!rodape && { paddingBottom: (naDock || comDockGlobal ? ESPACO_DA_DOCK : 0) + 104 + baixo },
+          // Teclado aberto no Android: o fim do conteúdo (e o campo em uso) consegue subir acima dele.
+          teclado > 0 && { paddingBottom: teclado + (rodape ? 104 : espaco.xl) },
         ]}
         scrollEventThrottle={16}
         onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: rolagem } } }], {
@@ -301,7 +351,16 @@ export function Tela({
       </Animated.ScrollView>
         {vidro && barra}
         {/* O rodapé fica logo acima da dock, nunca atrás dela. */}
-        {rodape && <View style={[estilos.rodape, (naDock || comDockGlobal) && { bottom: ESPACO_DA_DOCK - espaco.sm }]}>{rodape}</View>}
+        {rodape && (
+          <View
+            style={[
+              estilos.rodape,
+              { bottom: teclado > 0 ? teclado + espaco.sm : (naDock || comDockGlobal ? ESPACO_DA_DOCK - espaco.sm : espaco.md) + baixo },
+            ]}
+          >
+            {rodape}
+          </View>
+        )}
       </KeyboardAvoidingView>
     </SafeAreaView>
   );

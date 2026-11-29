@@ -131,7 +131,15 @@ function LinhaDoDia({ item, pet, aoMudar }: { item: Item; pet: Hoje['pets'][numb
         <View style={estilos.comIcone}>
           {remedio && <Icone nome="pill" tamanho={16} cor={cores.secundaria} />}
           <Texto style={[estilos.tituloLinha, item.feito && estilos.tituloFeito]}>{item.titulo}</Texto>
-          {!item.feito && !pet.cuidandoAte && (
+        </View>
+        {item.detalhe ? (
+          <Texto variante="legenda" cor={cores.textoSecundario}>
+            {item.detalhe}
+          </Texto>
+        ) : null}
+        {/* Com mais de um responsável: quem da família fica com esta tarefa (embaixo, sem apertar o nome). */}
+        {!item.feito && !pet.cuidandoAte && (
+          <View style={estilos.quemFaz}>
             <QuemFazATarefa
               pet={pet}
               chave={item.chave}
@@ -139,13 +147,8 @@ function LinhaDoDia({ item, pet, aoMudar }: { item: Item; pet: Hoje['pets'][numb
               responsavel={item.responsavel}
               aoMudar={aoMudar}
             />
-          )}
-        </View>
-        {item.detalhe ? (
-          <Texto variante="legenda" cor={cores.textoSecundario}>
-            {item.detalhe}
-          </Texto>
-        ) : null}
+          </View>
+        )}
         {item.feito && (
           <View style={estilos.comIcone}>
             <Icone nome="check" tamanho={14} cor={cores.sucesso} />
@@ -465,6 +468,7 @@ const estilos = criarEstilos(() => ({
   hora: { width: 48, fontWeight: '700' },
   linhaCorpo: { flex: 1, gap: 2 },
   tituloLinha: { flexShrink: 1 },
+  quemFaz: { flexDirection: 'row', marginTop: 2 },
   tituloFeito: { textDecorationLine: 'line-through', color: cores.textoSecundario },
   marcar: {
     minWidth: 64,
