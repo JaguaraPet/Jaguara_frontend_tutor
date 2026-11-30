@@ -19,6 +19,20 @@ const SEM_CONEXAO = 'Sem conexão com o servidor';
 const DEMOROU = 'O servidor demorou para responder';
 
 /**
+ * Falhas em que o pedido nem saiu do celular: o nome do servidor não resolveu (comum logo depois
+ * de voltar da câmera ou da galeria, com a rede do Android ainda acordando) ou a conexão não abriu.
+ * Repetir não duplica nada, então vale para qualquer pedido, inclusive o envio de uma foto.
+ */
+const NAO_SAIU =
+  /UnknownHost|Unable to resolve host|ENOTFOUND|EAI_AGAIN|ConnectException|Failed to connect|ECONNREFUSED|Network is unreachable|could not be found|appears to be offline|Could not connect to the server/i;
+/** Consultas não mudam nada no servidor: repetem em qualquer falha de rede. */
+const SEM_EFEITO = new Set(['GET', 'HEAD', 'OPTIONS']);
+/** Espera antes de cada nova tentativa, dentro do mesmo limite de tempo da chamada. */
+export const ESPERAS_MS = [800, 2000];
+
+const esperar = (ms: number) => new Promise<void>((pronto) => setTimeout(pronto, ms));
+
+/**
  * Sem rede, sem resposta ou com erro inesperado, a chamada vira uma resposta de erro
  * comum (problem+json). Assim toda tela mostra a mensagem e o botão volta ao normal.
  * O limite de tempo usa um cronômetro próprio, porque nem todo Android tem AbortSignal.timeout.
@@ -33,10 +47,32 @@ export async function fetchComLimite(pedido: Request): Promise<Response> {
     }, LIMITE_MS);
   });
   const chamada = (async () => {
-    try {
-      return await fetch(pedido, controle ? { signal: controle.signal } : undefined);
-    } catch (erro) {
-      return problema(SEM_CONEXAO, `Confira se o celular está conectado à internet e tente de novo. (${descrever(erro)})`);
+    for (let tentativa = 0; ; tentativa++) {
+      // O fetch consome o corpo (a foto, o formulário): cada tentativa vai com uma cópia, e o
+      // original fica para a próxima. Sem cópia possível, vai o original e não há repetição.
+      let envio: Request = pedido;
+      let podeRepetir = tentativa < ESPERAS_MS.length;
+      if (podeRepetir) {
+        try {
+          envio = pedido.clone();
+        } catch {
+          podeRepetir = false;
+        }
+      }
+      try {
+        return await fetch(envio, controle ? { signal: controle.signal } : undefined);
+      } catch (erro) {
+        const texto = descrever(erro);
+        const repetir =
+          podeRepetir && !controle?.signal.aborted && (SEM_EFEITO.has(pedido.method) || NAO_SAIU.test(texto));
+        if (repetir) {
+          await esperar(ESPERAS_MS[tentativa]);
+          continue;
+        }
+        // O detalhe técnico vai para o log; a pessoa vê só o que fazer.
+        console.warn(`Sem conexão (${pedido.method} ${pedido.url}): ${texto}`);
+        return problema(SEM_CONEXAO, 'Confira se o celular está conectado à internet e tente de novo.');
+      }
     }
   })();
   try {
@@ -126,8 +162,9 @@ function blindar(cliente: Cliente): Cliente {
       try {
         return await original(...args);
       } catch (erro) {
+        console.warn(`Falha na chamada ${metodo}: ${descrever(erro)}`);
         return {
-          error: { title: 'Não foi possível falar com o servidor', detail: `Tente de novo em instantes. (${descrever(erro)})` },
+          error: { title: 'Não foi possível falar com o servidor', detail: 'Tente de novo em instantes.' },
           response: undefined,
         };
       }
