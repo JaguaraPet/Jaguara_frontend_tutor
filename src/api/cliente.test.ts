@@ -1,5 +1,5 @@
-import { afterEach, describe, expect, it, jest } from '@jest/globals';
-import { api, fetchComLimite, LIMITE_MS } from './cliente';
+import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { api, ESPERAS_MS, fetchComLimite, LIMITE_MS } from './cliente';
 import { urlDaApi } from './config';
 import { sessao } from '../sessao/sessao';
 
@@ -14,6 +14,14 @@ describe('endereço da API no celular', () => {
   });
 });
 
+// As falhas de rede vão para o log (console.warn); nos testes, sem poluir a saída.
+beforeEach(() => {
+  jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+});
+afterEach(() => {
+  jest.restoreAllMocks();
+});
+
 describe('fetchComLimite', () => {
   const original = globalThis.fetch;
   afterEach(() => {
@@ -21,10 +29,62 @@ describe('fetchComLimite', () => {
   });
 
   it('sem conexão vira uma resposta de erro com mensagem, em vez de deixar a tela carregando', async () => {
-    globalThis.fetch = jest.fn<typeof fetch>().mockRejectedValue(new TypeError('Network request failed')) as typeof fetch;
-    const resposta = await fetchComLimite(new Request('https://api.jaguarapet.com.br/v1/auth/cadastro/tutor'));
+    const chamadas = jest.fn<typeof fetch>().mockRejectedValue(new TypeError('Network request failed'));
+    globalThis.fetch = chamadas as typeof fetch;
+    const resposta = await fetchComLimite(
+      new Request('https://api.jaguarapet.com.br/v1/auth/cadastro/tutor', { method: 'POST', body: '{}' }),
+    );
     expect(resposta.status).toBe(503);
-    await expect(resposta.json()).resolves.toMatchObject({ title: 'Sem conexão com o servidor' });
+    // A pessoa vê o que fazer, sem o erro técnico do celular.
+    await expect(resposta.json()).resolves.toEqual({
+      title: 'Sem conexão com o servidor',
+      detail: 'Confira se o celular está conectado à internet e tente de novo.',
+      status: 503,
+    });
+    // Um POST que pode ter chegado ao servidor não é repetido.
+    expect(chamadas).toHaveBeenCalledTimes(1);
+  });
+
+  it('foto enviada logo depois da galeria: nome do servidor não resolveu, tenta de novo com a mesma foto', async () => {
+    jest.useFakeTimers();
+    try {
+      const corpos: string[] = [];
+      const chamadas = jest
+        .fn<typeof fetch>()
+        .mockImplementationOnce(async () => {
+          throw new Error('fetch failed: java.net.UnknownHostException: Unable to resolve host "api.jaguarapet.com.br"');
+        })
+        .mockImplementation(async (entrada) => {
+          corpos.push(await (entrada as Request).text());
+          return new Response('{}', { status: 201 });
+        });
+      globalThis.fetch = chamadas as typeof fetch;
+      const pendente = fetchComLimite(
+        new Request('https://api.jaguarapet.com.br/v1/pets/p1/foto', { method: 'POST', body: 'bytes-da-foto' }),
+      );
+      await jest.advanceTimersByTimeAsync(ESPERAS_MS[0]);
+      const resposta = await pendente;
+      expect(resposta.status).toBe(201);
+      expect(chamadas).toHaveBeenCalledTimes(2);
+      expect(corpos).toEqual(['bytes-da-foto']);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('consulta repete em qualquer falha de rede e desiste depois das tentativas', async () => {
+    jest.useFakeTimers();
+    try {
+      const chamadas = jest.fn<typeof fetch>().mockRejectedValue(new TypeError('Network request failed'));
+      globalThis.fetch = chamadas as typeof fetch;
+      const pendente = fetchComLimite(new Request('https://api.jaguarapet.com.br/v1/pets'));
+      for (const ms of ESPERAS_MS) await jest.advanceTimersByTimeAsync(ms);
+      const resposta = await pendente;
+      expect(resposta.status).toBe(503);
+      expect(chamadas).toHaveBeenCalledTimes(ESPERAS_MS.length + 1);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it('resposta normal passa direto', async () => {
