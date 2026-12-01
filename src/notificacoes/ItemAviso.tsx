@@ -45,13 +45,15 @@ interface Props {
   aoAbrir?: () => void;
   /** "Lembrar de novo" em 15 min ou 1 h (só nos avisos recebidos). */
   aoAdiar?: (minutos: number) => void;
+  /** Apagar o aviso da lista (só nos avisos recebidos). */
+  aoApagar?: () => void;
 }
 
 /**
  * Um aviso na lista de notificações (UC-31), no jeito das notificações do celular: ícone do
  * assunto, título, horário curto e a mensagem. O novo fica destacado; tocar nele marca como lido.
  */
-export function ItemAviso({ titulo, mensagem, quando, nova, aoAbrir, aoAdiar }: Props) {
+export function ItemAviso({ titulo, mensagem, quando, nova, aoAbrir, aoAdiar, aoApagar }: Props) {
   return (
     <View style={[estilos.item, nova && estilos.itemNovo]}>
       <Pressable
@@ -80,29 +82,44 @@ export function ItemAviso({ titulo, mensagem, quando, nova, aoAbrir, aoAdiar }: 
           </Texto>
         </View>
       </Pressable>
-      {aoAdiar && (
+      {(aoAdiar || aoApagar) && (
         <View style={estilos.acoes}>
-          <Icone nome="alarm-snooze" tamanho={16} cor={cores.textoSecundario} />
-          <Texto variante="legenda" cor={cores.textoSecundario}>
-            Lembrar de novo
-          </Texto>
-          {[
-            { minutos: 15, rotulo: 'em 15 min' },
-            { minutos: 60, rotulo: 'em 1 h' },
-          ].map((o) => (
-            <Pressable
-              key={o.minutos}
-              accessibilityRole="button"
-              accessibilityLabel={`Lembrar de novo ${o.rotulo}: ${titulo}`}
-              hitSlop={{ top: 6, bottom: 6 }}
-              onPress={() => aoAdiar(o.minutos)}
-              style={({ pressed }) => [estilos.chip, pressed && estilos.pressionado]}
-            >
-              <Texto variante="legenda" negrito cor={cores.destaque}>
-                {o.rotulo}
+          {aoAdiar && (
+            <>
+              <Icone nome="alarm-snooze" tamanho={16} cor={cores.textoSecundario} />
+              <Texto variante="legenda" cor={cores.textoSecundario}>
+                Lembrar de novo
               </Texto>
+              {[
+                { minutos: 15, rotulo: 'em 15 min' },
+                { minutos: 60, rotulo: 'em 1 h' },
+              ].map((o) => (
+                <Pressable
+                  key={o.minutos}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Lembrar de novo ${o.rotulo}: ${titulo}`}
+                  hitSlop={{ top: 6, bottom: 6 }}
+                  onPress={() => aoAdiar(o.minutos)}
+                  style={({ pressed }) => [estilos.chip, pressed && estilos.pressionado]}
+                >
+                  <Texto variante="legenda" negrito cor={cores.destaque}>
+                    {o.rotulo}
+                  </Texto>
+                </Pressable>
+              ))}
+            </>
+          )}
+          {aoApagar && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Apagar o aviso: ${titulo}`}
+              hitSlop={8}
+              onPress={aoApagar}
+              style={({ pressed }) => [estilos.apagar, pressed && estilos.pressionado]}
+            >
+              <Icone nome="trash-can-outline" tamanho={18} cor={cores.textoSecundario} />
             </Pressable>
-          ))}
+          )}
         </View>
       )}
     </View>
@@ -142,6 +159,7 @@ const estilos = criarEstilos(() => ({
     marginLeft: 40 + espaco.md,
     paddingBottom: espaco.xs,
   },
+  apagar: { marginLeft: 'auto', padding: espaco.xs, borderRadius: raio.pilula },
   chip: {
     paddingHorizontal: espaco.md,
     paddingVertical: 6,

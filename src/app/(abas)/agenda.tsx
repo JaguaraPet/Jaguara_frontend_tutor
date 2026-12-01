@@ -9,6 +9,7 @@ import { Alerta, Botao, Cartao, Confirmacao, Esqueleto, Icone, Tela, Texto, Vazi
 import { RespostaRemarcacao } from '../../agendamento/RespostaRemarcacao';
 import { EscolhaDePet } from '../../pets/EscolhaDePet';
 import { cores, espaco } from '../../tema/tokens';
+import { useAtualizarSozinho } from '../../navegacao/useAtualizarSozinho';
 
 type Pet = components['schemas']['Pet'];
 type Evento = components['schemas']['Evento'] & { petNome?: string; petDoEvento?: string };
@@ -33,6 +34,7 @@ export default function Agenda() {
 
   // Volta da tela de novo evento: busca de novo.
   useFocusEffect(useCallback(() => setVersao((v) => v + 1), []));
+  useAtualizarSozinho(() => setVersao((v) => v + 1));
 
   useEffect(() => {
     if (pets === null) return;

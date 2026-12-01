@@ -77,7 +77,8 @@ export default function Compartilhar() {
       setAviso({ tipo: 'erro', titulo: 'Compartilhamento não criado', mensagem: mensagemDaApi(error) });
       return;
     }
-    setLink(data?.link ?? null);
+    // Só o compartilhamento por e-mail tem página de link; com empresa, ela vê o pet no sistema.
+    setLink(modo === 'EMAIL' ? (data?.link ?? null) : null);
     setAviso({
       tipo: 'sucesso',
       titulo: 'Perfil compartilhado',

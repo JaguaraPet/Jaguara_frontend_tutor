@@ -13,6 +13,8 @@ jest.mock('expo-router', () => ({
 }));
 
 type Qualquer = Awaited<ReturnType<typeof api.GET>>;
+/** Datas relativas a hoje: Recentes vai até 7 dias e Antigas de 8 a 30. */
+const diasAtras = (dias: number) => new Date(Date.now() - dias * 24 * 60 * 60 * 1000).toISOString();
 const resposta = (data: unknown, status = 200) =>
   Promise.resolve({
     data: status < 400 ? data : undefined,
@@ -32,18 +34,51 @@ describe('UC-31 · Notificações no app', () => {
         ? resposta({ total: 1 })
         : caminho === '/notificacoes'
         ? resposta([
-            { id: 'n1', titulo: 'Hora do remédio de Thor', mensagem: 'Vermífugo', status: 'AGENDADA', dataProgramada: '2026-11-25T22:30:00Z' },
-            { id: 'n2', titulo: 'Vacina de Thor', mensagem: 'V10 amanhã', status: 'ENVIADA', dataEnvio: '2026-11-24T12:00:00Z', lida: true },
-            { id: 'n3', titulo: 'Horário alterado', mensagem: 'Banho de Thor foi para 15:00', status: 'ENVIADA', dataEnvio: '2026-11-29T12:00:00Z', lida: false },
+            { id: 'n3', titulo: 'Horário alterado', mensagem: 'Banho de Thor foi para 15:00', status: 'ENVIADA', dataEnvio: diasAtras(1), lida: false },
+            { id: 'n2', titulo: 'Vacina de Thor', mensagem: 'V10 amanhã', status: 'ENVIADA', dataEnvio: diasAtras(2), lida: true },
+            { id: 'n4', titulo: 'Pedido aceito', mensagem: 'A clínica aceitou o banho', status: 'ENVIADA', dataEnvio: diasAtras(12), lida: true },
+            { id: 'n1', titulo: 'Hora do remédio de Thor', mensagem: 'Vermífugo', status: 'AGENDADA', dataProgramada: diasAtras(-1) },
           ])
         : resposta([{ tipoEvento: 'MEDICAMENTO', canais: ['PUSH'], antecedencias: [0], ativa: true }])) as never);
   }
 
-  it('deve mostrar os lembretes programados e os recebidos', async () => {
+  it('deve separar os recentes, os antigos e os próximos lembretes', async () => {
     api_();
     await render(<Notificacoes />);
+    expect(await screen.findByText('Vacina de Thor')).toBeOnTheScreen();
+    expect(screen.getByText('Horário alterado')).toBeOnTheScreen();
+    expect(screen.queryByText('Pedido aceito')).toBeNull();
+    expect(screen.queryByText('Hora do remédio de Thor')).toBeNull();
+    await fireEvent.press(screen.getByRole('tab', { name: 'Antigas' }));
+    expect(await screen.findByText('Pedido aceito')).toBeOnTheScreen();
+    expect(screen.getByText(/apagados sozinhos/)).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('tab', { name: 'Próximos' }));
     expect(await screen.findByText('Hora do remédio de Thor')).toBeOnTheScreen();
-    expect(screen.getByText('Vacina de Thor')).toBeOnTheScreen();
+  });
+
+  it('deve apagar um aviso e depois todos os lidos', async () => {
+    api_();
+    const del = jest.spyOn(api, 'DELETE').mockImplementation(((caminho: string) =>
+      resposta(caminho === '/notificacoes/lidas' ? { total: 1, apagadas: 1 } : { total: 1 })) as never);
+    // O sino já tem o número do aviso novo, como quando o app abre.
+    await atualizarNaoLidas();
+    await render(<Notificacoes />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Apagar o aviso: Vacina de Thor' }));
+    expect(del).toHaveBeenCalledWith('/notificacoes/{notificacaoId}', { params: { path: { notificacaoId: 'n2' } } });
+    expect(screen.queryByText('Vacina de Thor')).toBeNull();
+    await fireEvent.press(screen.getByText('Apagar as lidas'));
+    expect(del).toHaveBeenLastCalledWith('/notificacoes/lidas');
+    // Sem aviso lido na lista, o botão some; o aviso novo continua.
+    expect(screen.queryByText('Apagar as lidas')).toBeNull();
+    expect(screen.getByText('Horário alterado')).toBeOnTheScreen();
+  });
+
+  it('deve trazer o aviso de volta quando a API não apaga', async () => {
+    api_();
+    jest.spyOn(api, 'DELETE').mockImplementation(() => resposta({ title: 'Fora do ar' }, 503) as never);
+    await render(<Notificacoes />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Apagar o aviso: Vacina de Thor' }));
+    expect(await screen.findByText('Vacina de Thor')).toBeOnTheScreen();
   });
 
   it('deve destacar o aviso novo, marcar como lido e zerar o número do sino', async () => {
@@ -52,12 +87,12 @@ describe('UC-31 · Notificações no app', () => {
       resposta({ total: caminho === '/notificacoes/leitura' ? 0 : 0 })) as never);
     await render(<Notificacoes />);
     const nova = await screen.findByRole('button', { name: /^Horário alterado\..*Não lida$/ });
-    expect(screen.getByText('Recebidos · 1 nova')).toBeOnTheScreen();
+    expect(screen.getByRole('tab', { name: 'Recentes, 1' })).toBeOnTheScreen();
     // O aviso já lido não é botão de marcar.
     expect(screen.queryByRole('button', { name: /^Vacina de Thor/ })).toBeNull();
     await fireEvent.press(nova);
     expect(post).toHaveBeenCalledWith('/notificacoes/{notificacaoId}/leitura', { params: { path: { notificacaoId: 'n3' } } });
-    expect(await screen.findByText('Recebidos')).toBeOnTheScreen();
+    expect(await screen.findByRole('tab', { name: 'Recentes' })).toBeOnTheScreen();
     expect(screen.queryByText('Marcar todas como lidas')).toBeNull();
   });
 
@@ -73,7 +108,7 @@ describe('UC-31 · Notificações no app', () => {
     api_();
     const put = jest.spyOn(api, 'PUT').mockImplementation(() => resposta({}) as never);
     await render(<Notificacoes />);
-    await fireEvent.press(await screen.findByRole('radio', { name: 'Preferências' }));
+    await fireEvent.press(await screen.findByRole('tab', { name: 'Preferências' }));
     await fireEvent.press(screen.getByRole('checkbox', { name: '30 min antes' }));
     expect(put).toHaveBeenLastCalledWith('/notificacoes/configuracoes/{tipoEvento}', {
       params: { path: { tipoEvento: 'MEDICAMENTO' } },
@@ -92,7 +127,7 @@ describe('UC-31 · Notificações no app', () => {
     api_();
     const put = jest.spyOn(api, 'PUT').mockImplementation(() => resposta({}) as never);
     await render(<Notificacoes />);
-    await fireEvent.press(await screen.findByRole('radio', { name: 'Preferências' }));
+    await fireEvent.press(await screen.findByRole('tab', { name: 'Preferências' }));
     await fireEvent.press(screen.getByText('Outro tempo'));
     await fireEvent.changeText(screen.getByLabelText('Quanto antes'), '45');
     await fireEvent.press(screen.getByText('Adicionar aviso'));
@@ -110,7 +145,7 @@ describe('UC-31 · Notificações no app', () => {
     api_();
     const put = jest.spyOn(api, 'PUT').mockImplementation(() => resposta({ title: 'Não foi possível salvar' }, 503) as never);
     await render(<Notificacoes />);
-    await fireEvent.press(await screen.findByRole('radio', { name: 'Preferências' }));
+    await fireEvent.press(await screen.findByRole('tab', { name: 'Preferências' }));
     await fireEvent.press(screen.getByRole('checkbox', { name: 'Por e-mail' }));
     expect(await screen.findByRole('checkbox', { name: 'Por e-mail' })).not.toBeChecked();
     await fireEvent.press(screen.getByRole('radio', { name: 'Não avisar' }));

@@ -9,6 +9,8 @@ import { ConvitesDeCuidado } from '../../pets/ConvitesDeCuidado';
 import { EscolhaDePet } from '../../pets/EscolhaDePet';
 import { LembretesDeServico, QuemCuidaHoje, QuemFazATarefa } from '../../pets/QuemCuidaHoje';
 import { AvatarDaConta, PilulaGlobal } from '../../sessao/BarraGlobal';
+import { useAtualizarSozinho } from '../../navegacao/useAtualizarSozinho';
+import { ContasAPagar } from '../../pagamento/ContasAPagar';
 import type { components } from '../../api/esquema';
 import { Abas, Alerta, AnelProgresso, avisar, Botao, Cartao, Esqueleto, Icone, PainelDaAba, Tela, Texto } from '../../componentes';
 import type { Aba } from '../../componentes';
@@ -196,6 +198,8 @@ export default function Inicio() {
   const recarregar = () => setVersao((v) => v + 1);
 
   useFocusEffect(useCallback(() => setVersao((v) => v + 1), []));
+  // Confirmação, remarcação e pagamento feitos pela empresa aparecem sem sair da tela.
+  useAtualizarSozinho(() => setVersao((v) => v + 1));
 
   useEffect(() => {
     let ativo = true;
@@ -219,6 +223,7 @@ export default function Inicio() {
     return (
       <Tela aoAtualizar={() => setVersao((v) => v + 1)} titulo={saudacao()} subtitulo="Vamos começar pelo seu pet.">
         <ConvitesDeCuidado versao={versao} aoResponder={recarregar} />
+        <ContasAPagar versao={versao} />
         <Cartao titulo="Cadastre seu primeiro pet" subtitulo="Com ele, o app monta o dia: remédios, rotinas, vacinas e consultas.">
           <Botao titulo="Cadastrar pet" larguraTotal onPress={() => router.push('/pets/novo')} />
         </Cartao>
@@ -262,6 +267,8 @@ export default function Inicio() {
         {hoje.pets.length > 1 && <EscolhaDePet pets={hoje.pets} petId={petId} aoMudar={setPetId} />}
 
         <ConvitesDeCuidado versao={versao} aoResponder={recarregar} />
+
+        <ContasAPagar versao={versao} />
 
         <Comemoracoes
           celebracoes={(hoje.celebracoes ?? []).filter((c) => !petId || c.petId === petId)}
