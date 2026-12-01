@@ -86,6 +86,7 @@
   "overrides": {
     "openapi-typescript": {
       "typescript": "$typescript"
-    }
+    },
+    "cross-spawn": "7.1.2"
   }
 }

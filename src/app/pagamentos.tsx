@@ -7,6 +7,7 @@ import type { components } from '../api/esquema';
 import { Abas, Alerta, Botao, Campo, Cartao, Confirmacao, Esqueleto, Opcoes, PainelDaAba, Tela, Texto, Vazio } from '../componentes';
 import { abrirPagamento, abrirPagamentoDaConta, reais, SITUACAO_CONTA } from '../pagamento/contas';
 import type { Conta } from '../pagamento/contas';
+import { useAtualizarSozinho } from '../navegacao/useAtualizarSozinho';
 import { mensagemDaApi } from '../pets/erros';
 import { criarEstilos } from '../tema/estilos';
 import { cores, espaco } from '../tema/tokens';
@@ -79,6 +80,8 @@ export default function Pagamentos() {
   const [desistindo, setDesistindo] = useState<Pedido | null>(null);
   const [aviso, setAviso] = useState<{ tipo: 'sucesso' | 'erro'; titulo: string; mensagem?: string } | null>(null);
   const [versao, setVersao] = useState(0);
+  // Pagamento confirmado e pedido separado pela loja aparecem sem sair da tela.
+  useAtualizarSozinho(() => setVersao((v) => v + 1));
 
   useEffect(() => {
     let ativo = true;

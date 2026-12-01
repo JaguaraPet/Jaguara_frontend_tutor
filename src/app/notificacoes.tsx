@@ -1,20 +1,23 @@
-import { useEffect, useState } from 'react';
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { TIPOS_EVENTO } from '../agenda/agenda';
 import { api } from '../api/cliente';
 import type { components } from '../api/esquema';
-import { avisar, Botao, Campo, Cartao, Esqueleto, Opcoes, OpcoesMultiplas, Tela, Texto, Vazio } from '../componentes';
-import { atualizarNaoLidas, marcarLida, marcarTodasLidas } from '../notificacoes/naoLidas';
+import { Abas, avisar, Botao, Campo, Cartao, Esqueleto, Opcoes, OpcoesMultiplas, PainelDaAba, Tela, Texto, Vazio } from '../componentes';
+import type { Aba as AbaDaTela } from '../componentes';
+import { useAtualizarSozinho } from '../navegacao/useAtualizarSozinho';
+import { apagarAviso, apagarAvisosLidos, marcarLida, marcarTodasLidas, useNaoLidas } from '../notificacoes/naoLidas';
 import { ItemAviso, quandoCurto } from '../notificacoes/ItemAviso';
 import { adiarAviso } from '../notificacoes/push';
 import { mensagemDaApi } from '../pets/erros';
 import { criarEstilos } from '../tema/estilos';
-import { espaco } from '../tema/tokens';
+import { cores, espaco } from '../tema/tokens';
 
 type Notificacao = components['schemas']['Notificacao'];
 type Configuracao = components['schemas']['ConfiguracaoNotificacao'];
 type Canal = 'PUSH' | 'EMAIL';
-type Aba = 'AVISOS' | 'PREFERENCIAS';
+type Aba = 'RECENTES' | 'ANTIGAS' | 'PROXIMOS' | 'PREFERENCIAS';
 type Unidade = 'min' | 'h' | 'd';
 
 /** Antecedências prontas, em minutos (RN37); outras entram pelo "Outro tempo". */
@@ -28,6 +31,10 @@ const ANTECEDENCIAS: { valor: string; rotulo: string }[] = [
   { valor: '2880', rotulo: '2 dias antes' },
 ];
 const MAXIMO_AVISOS = 5;
+/** Recebido há até 7 dias fica em Recentes; de 8 a 30 dias, em Antigas. */
+const DIAS_RECENTES = 7;
+const recente = (n: Notificacao, agora: number) =>
+  agora - new Date(n.dataEnvio ?? n.dataProgramada ?? 0).getTime() <= DIAS_RECENTES * 24 * 60 * 60 * 1000;
 const MAXIMO_MINUTOS = 7 * 24 * 60;
 const MINUTOS: Record<Unidade, number> = { min: 1, h: 60, d: 1440 };
 
@@ -53,26 +60,47 @@ const canaisDe = (c: Configuracao): Canal[] => (c.canais ?? ['PUSH']).filter((x)
 const antecedenciasDe = (c: Configuracao): number[] => c.antecedencias ?? [0];
 
 /**
- * Notificações (UC-31): avisos recebidos e programados e a preferência de cada tipo (RN37). Dá
+ * Notificações (UC-31): avisos recentes (até 7 dias) e antigos (até 30 dias, depois somem
+ * sozinhos), que dá para apagar um a um ou todos os lidos; os próximos lembretes; e a preferência
+ * de cada tipo (RN37). Dá
  * para receber no celular e por e-mail ao mesmo tempo, ter mais de um aviso (1 dia antes e na
  * hora), escolher um tempo próprio e, num aviso recebido, pedir para lembrar de novo mais tarde.
  */
 export default function Notificacoes() {
-  const [aba, setAba] = useState<Aba>('AVISOS');
+  const [aba, setAba] = useState<Aba>('RECENTES');
   const [avisos, setAvisos] = useState<Notificacao[] | null>(null);
   const [configuracoes, setConfiguracoes] = useState<Configuracao[]>([]);
   const [versao, setVersao] = useState(0);
+  // Hora da última busca, para separar Recentes de Antigas.
+  const [agora, setAgora] = useState(0);
+  const naoLidas = useNaoLidas();
+  const recarregar = useCallback(() => setVersao((v) => v + 1), []);
+
+  // A lista fica em dia sozinha: ao abrir a tela, a cada 20 s e quando chega um aviso novo (o
+  // número do sino muda). Antes ela só carregava na primeira vez e o aviso novo não aparecia.
+  useFocusEffect(recarregar);
+  useAtualizarSozinho(recarregar);
+  // Só quando o número sobe (chegou aviso): ao ler ou apagar, a lista já está certa.
+  const [ultimoNumero, setUltimoNumero] = useState(naoLidas);
+  if (naoLidas !== ultimoNumero) {
+    setUltimoNumero(naoLidas);
+    if (naoLidas > ultimoNumero) recarregar();
+  }
 
   useEffect(() => {
+    let ativo = true;
     void Promise.all([api.GET('/notificacoes'), api.GET('/notificacoes/configuracoes')])
       .then(([n, c]) => {
+        if (!ativo) return;
+        setAgora(Date.now());
         setAvisos(n.data ?? []);
         setConfiguracoes(c.data ?? []);
-        // A lista e o número do sino ficam iguais.
-        void atualizarNaoLidas().catch(() => null);
       })
       // Sem conexão: a tela mostra a lista vazia em vez de quebrar.
       .catch(() => setAvisos((atual) => atual ?? []));
+    return () => {
+      ativo = false;
+    };
   }, [versao]);
 
   async function salvar(c: Configuracao, mudanca: { canais?: Canal[]; antecedencias?: number[]; ativa?: boolean }) {
@@ -109,7 +137,7 @@ export default function Notificacoes() {
   async function adiar(n: Notificacao, minutos: number) {
     const ok = await adiarAviso(n.id!, minutos);
     avisar(ok ? `Combinado: lembro de novo ${minutos < 60 ? `em ${minutos} minutos` : 'em 1 hora'}` : 'Não foi possível adiar', ok ? 'sucesso' : 'erro');
-    if (ok) setVersao((v) => v + 1);
+    if (ok) recarregar();
   }
 
   /** Abre o aviso: some o destaque de novo e o número do sino diminui. */
@@ -133,63 +161,100 @@ export default function Notificacoes() {
     avisar('Todas marcadas como lidas');
   }
 
-  const programados = (avisos ?? []).filter((n) => n.status === 'AGENDADA');
+  /** Tira um aviso da lista na hora; se a API recusar, ele volta. */
+  async function apagar(n: Notificacao) {
+    const antes = avisos;
+    setAvisos((lista) => lista?.filter((x) => x.id !== n.id) ?? null);
+    if (!(await apagarAviso(n.id!))) {
+      setAvisos(antes);
+      avisar('Não foi possível apagar o aviso', 'erro');
+    }
+  }
+
+  async function apagarLidas() {
+    const antes = avisos;
+    setAvisos((lista) => lista?.filter((x) => x.status !== 'ENVIADA' || !x.lida) ?? null);
+    const apagadas = await apagarAvisosLidos();
+    if (apagadas === null) {
+      setAvisos(antes);
+      avisar('Não foi possível apagar os avisos lidos', 'erro');
+      return;
+    }
+    avisar(apagadas === 1 ? '1 aviso apagado' : `${apagadas} avisos apagados`);
+  }
+
   const recebidos = (avisos ?? []).filter((n) => n.status === 'ENVIADA');
-  const novas = recebidos.filter((n) => !n.lida).length;
+  const recentes = recebidos.filter((n) => recente(n, agora));
+  const antigas = recebidos.filter((n) => !recente(n, agora));
+  const programados = (avisos ?? []).filter((n) => n.status === 'AGENDADA');
+  const daAba = aba === 'ANTIGAS' ? antigas : recentes;
+  const novas = daAba.filter((n) => !n.lida).length;
+  const lidas = recebidos.filter((n) => n.lida).length;
+  const abas: AbaDaTela<Aba>[] = [
+    { chave: 'RECENTES', rotulo: 'Recentes', contador: recentes.filter((n) => !n.lida).length },
+    { chave: 'ANTIGAS', rotulo: 'Antigas', contador: antigas.filter((n) => !n.lida).length },
+    { chave: 'PROXIMOS', rotulo: 'Próximos' },
+    { chave: 'PREFERENCIAS', rotulo: 'Preferências' },
+  ];
+
+  const listaRecebidos = (lista: Notificacao[], vazio: string) =>
+    lista.length === 0 ? (
+      <Vazio icone="bell-outline" titulo={vazio} />
+    ) : (
+      <View style={estilos.lista}>
+        {lista.map((n) => (
+          <ItemAviso
+            key={n.id}
+            titulo={n.titulo ?? ''}
+            mensagem={n.mensagem ?? ''}
+            quando={quandoCurto(n.dataEnvio)}
+            nova={!n.lida}
+            aoAbrir={() => void lida(n)}
+            aoAdiar={(minutos) => void adiar(n, minutos)}
+            aoApagar={() => void apagar(n)}
+          />
+        ))}
+      </View>
+    );
+
+  const recebidosDaAba = aba === 'RECENTES' || aba === 'ANTIGAS';
 
   return (
-    <Tela titulo="Notificações">
-      <Opcoes<Aba>
-        rotulo="Ver"
-        opcoes={[
-          { valor: 'AVISOS', rotulo: 'Avisos' },
-          { valor: 'PREFERENCIAS', rotulo: 'Preferências' },
-        ]}
-        valor={aba}
-        aoMudar={setAba}
-      />
+    <Tela titulo="Notificações" aoAtualizar={recarregar}>
+      <Abas abas={abas} ativa={aba} aoMudar={setAba} rotulo="Notificações" />
 
-      {aba === 'AVISOS' &&
-        (avisos === null ? (
+      <PainelDaAba chave={aba}>
+        {recebidosDaAba && avisos !== null && (novas > 0 || lidas > 0) && (
+          <View style={estilos.cabecalho}>
+            {novas > 0 && <Botao titulo="Marcar todas como lidas" variante="texto" icone="check-all" onPress={() => void todasLidas()} />}
+            {lidas > 0 && <Botao titulo="Apagar as lidas" variante="texto" icone="delete-sweep-outline" onPress={() => void apagarLidas()} />}
+          </View>
+        )}
+        {avisos === null && aba !== 'PREFERENCIAS' ? (
           <Esqueleto rotulo="Carregando as notificações" />
-        ) : (
+        ) : aba === 'RECENTES' ? (
+          listaRecebidos(recentes, 'Nenhum aviso nos últimos 7 dias.')
+        ) : aba === 'ANTIGAS' ? (
           <>
-            <View style={estilos.cabecalho}>
-              <Texto variante="titulo2">{novas > 0 ? `Recebidos · ${novas} ${novas === 1 ? 'nova' : 'novas'}` : 'Recebidos'}</Texto>
-              {novas > 0 && <Botao titulo="Marcar todas como lidas" variante="texto" icone="check-all" onPress={() => void todasLidas()} />}
-            </View>
-            {recebidos.length === 0 ? (
-              <Vazio icone="bell-outline" titulo="Nenhum aviso recebido ainda." />
-            ) : (
-              <View style={estilos.lista}>
-                {recebidos.map((n) => (
-                  <ItemAviso
-                    key={n.id}
-                    titulo={n.titulo ?? ''}
-                    mensagem={n.mensagem ?? ''}
-                    quando={quandoCurto(n.dataEnvio)}
-                    nova={!n.lida}
-                    aoAbrir={() => void lida(n)}
-                    aoAdiar={(minutos) => void adiar(n, minutos)}
-                  />
-                ))}
-              </View>
-            )}
-            <Texto variante="titulo2">Próximos lembretes</Texto>
-            {programados.length === 0 ? (
-              <Vazio icone="bell-sleep-outline" titulo="Nenhum lembrete programado." />
-            ) : (
-              <View style={estilos.lista}>
-                {programados.map((n) => (
-                  <ItemAviso key={n.id} titulo={n.titulo ?? ''} mensagem={n.mensagem ?? ''} quando={quando(n.dataProgramada)} />
-                ))}
-              </View>
-            )}
+            <Texto variante="legenda" cor={cores.textoSecundario}>
+              Avisos de 8 a 30 dias atrás. Depois de 30 dias eles são apagados sozinhos.
+            </Texto>
+            {listaRecebidos(antigas, 'Nenhum aviso antigo.')}
           </>
-        ))}
-
-      {aba === 'PREFERENCIAS' &&
-        configuracoes.map((c) => <PreferenciaDoTipo key={c.tipoEvento} c={c} aoSalvar={(m) => void salvar(c, m)} />)}
+        ) : aba === 'PROXIMOS' ? (
+          programados.length === 0 ? (
+            <Vazio icone="bell-sleep-outline" titulo="Nenhum lembrete programado." />
+          ) : (
+            <View style={estilos.lista}>
+              {programados.map((n) => (
+                <ItemAviso key={n.id} titulo={n.titulo ?? ''} mensagem={n.mensagem ?? ''} quando={quando(n.dataProgramada)} />
+              ))}
+            </View>
+          )
+        ) : (
+          configuracoes.map((c) => <PreferenciaDoTipo key={c.tipoEvento} c={c} aoSalvar={(m) => void salvar(c, m)} />)
+        )}
+      </PainelDaAba>
     </Tela>
   );
 }

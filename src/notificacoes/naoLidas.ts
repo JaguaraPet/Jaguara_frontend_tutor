@@ -43,6 +43,23 @@ export async function marcarTodasLidas(): Promise<boolean> {
   return !error;
 }
 
+/** Apaga um aviso recebido da lista; o número do sino acompanha. */
+export async function apagarAviso(notificacaoId: string): Promise<boolean> {
+  const { data, error } = await api.DELETE('/notificacoes/{notificacaoId}', {
+    params: { path: { notificacaoId } },
+  });
+  if (typeof data?.total === 'number') definir(data.total);
+  return !error;
+}
+
+/** "Apagar as lidas": devolve quantos saíram, ou null se a API recusou. */
+export async function apagarAvisosLidos(): Promise<number | null> {
+  const { data, error } = await api.DELETE('/notificacoes/lidas');
+  if (error || !data) return null;
+  definir(data.total);
+  return data.apagadas;
+}
+
 /** Saiu da conta: o número some do sino e do ícone. */
 export function zerarNaoLidas() {
   definir(0);

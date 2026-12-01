@@ -8,6 +8,7 @@ import { podePagar, quandoSolicitacao, rotuloStatus, rotuloStatusSimples } from 
 import { mensagemDaApi } from '../../pets/erros';
 import { cores, espaco } from '../../tema/tokens';
 import { criarEstilos } from '../../tema/estilos';
+import { useAtualizarSozinho } from '../../navegacao/useAtualizarSozinho';
 
 type Detalhe = components['schemas']['DetalheSolicitacao'];
 
@@ -24,6 +25,8 @@ export default function DetalheDaSolicitacao() {
   const [cancelando, setCancelando] = useState(false);
   const [aviso, setAviso] = useState<{ tipo: 'sucesso' | 'erro'; titulo: string; mensagem?: string } | null>(null);
   const [versao, setVersao] = useState(0);
+  // A resposta da empresa aparece sem sair da tela.
+  useAtualizarSozinho(() => setVersao((v) => v + 1));
 
   useEffect(() => {
     let ativo = true;

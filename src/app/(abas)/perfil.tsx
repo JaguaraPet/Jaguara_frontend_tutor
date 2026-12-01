@@ -24,7 +24,7 @@ const GRUPOS: { titulo: string; itens: Item[] }[] = [
     titulo: 'Conta',
     itens: [
       { titulo: 'Meus dados', detalhe: 'Nome, telefone e e-mail de acesso', icone: 'account-edit-outline', destino: '/meus-dados' },
-      { titulo: 'Pagamentos', detalhe: 'Histórico e reembolsos', icone: 'credit-card-outline', destino: '/pagamentos' },
+      { titulo: 'Pagamentos', detalhe: 'A pagar, histórico e reembolsos', icone: 'credit-card-outline', destino: '/pagamentos' },
       { titulo: 'Plano PANTERA', detalhe: 'Assinatura da Pantera', icone: 'crown-outline', destino: '/pantera' },
     ],
   },
