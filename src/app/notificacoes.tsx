@@ -7,7 +7,7 @@ import type { components } from '../api/esquema';
 import { Abas, avisar, Botao, Campo, Cartao, Esqueleto, Opcoes, OpcoesMultiplas, PainelDaAba, Tela, Texto, Vazio } from '../componentes';
 import type { Aba as AbaDaTela } from '../componentes';
 import { useAtualizarSozinho } from '../navegacao/useAtualizarSozinho';
-import { apagarAviso, apagarAvisosLidos, marcarLida, marcarTodasLidas, useNaoLidas } from '../notificacoes/naoLidas';
+import { apagarAviso, apagarAvisosLidos, atualizarNaoLidas, marcarLida, marcarTodasLidas, useNaoLidas } from '../notificacoes/naoLidas';
 import { ItemAviso, quandoCurto } from '../notificacoes/ItemAviso';
 import { adiarAviso } from '../notificacoes/push';
 import { mensagemDaApi } from '../pets/erros';
@@ -95,6 +95,8 @@ export default function Notificacoes() {
         setAgora(Date.now());
         setAvisos(n.data ?? []);
         setConfiguracoes(c.data ?? []);
+        // A lista e o número do sino ficam iguais (também quando a tela abre direto pelo endereço).
+        void atualizarNaoLidas().catch(() => null);
       })
       // Sem conexão: a tela mostra a lista vazia em vez de quebrar.
       .catch(() => setAvisos((atual) => atual ?? []));
