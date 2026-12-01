@@ -86,10 +86,8 @@ export function ItemAviso({ titulo, mensagem, quando, nova, aoAbrir, aoAdiar, ao
         <View style={estilos.acoes}>
           {aoAdiar && (
             <>
+              {/* Só o ícone: com o texto, a linha quebrava no celular; os botões dizem "Lembrar de novo" ao leitor de tela. */}
               <Icone nome="alarm-snooze" tamanho={16} cor={cores.textoSecundario} />
-              <Texto variante="legenda" cor={cores.textoSecundario}>
-                Lembrar de novo
-              </Texto>
               {[
                 { minutos: 15, rotulo: 'em 15 min' },
                 { minutos: 60, rotulo: 'em 1 h' },
